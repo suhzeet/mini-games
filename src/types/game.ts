@@ -163,7 +163,7 @@ export interface RoomData {
 export interface FirebaseSetupIssue {
   code:
     | 'anonymous-auth-disabled'
-    | 'rtdb-unavailable'
+    | 'firestore-unavailable'
     | 'permission-denied'
     | 'unknown';
   title: string;

@@ -12,14 +12,145 @@
         }
       },
       "required": ["status"]
+    },
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Authenticated anonymous guest player profile owned exclusively by the player.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Private multiplayer room lobby metadata and seat roster.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z0-9]{6}$", "maxLength": 6 },
+        "hostId": { "type": "string", "maxLength": 128 },
+        "gameType": {
+          "type": "string",
+          "enum": ["tic-tac-toe", "rock-paper-scissors", "quiz-battle", "connect-four"]
+        },
+        "maxPlayers": { "type": "integer" },
+        "status": { "type": "string", "enum": ["waiting", "playing"] },
+        "seats": { "type": "object" },
+        "memberUids": { "type": "object" },
+        "memberNames": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "hostId", "gameType", "maxPlayers", "status", "seats", "memberUids", "memberNames", "createdAt", "updatedAt"]
+    },
+    "RoomMember": {
+      "title": "RoomMember",
+      "description": "Authorized member presence, seat assignment, and session state inside a private room.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 20 },
+        "seatIndex": { "type": "integer" },
+        "isHost": { "type": "boolean" },
+        "connected": { "type": "boolean" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "lastSeen": { "type": "string", "format": "date-time" },
+        "score": { "type": "integer" }
+      },
+      "required": ["uid", "name", "seatIndex", "isHost", "connected", "joinedAt", "lastSeen", "score"]
+    },
+    "GameSession": {
+      "title": "GameSession",
+      "description": "Active multiplayer game session state and per-game state machine.",
+      "type": "object",
+      "properties": {
+        "phase": {
+          "type": "string",
+          "enum": ["waiting", "playing", "finished", "choosing", "revealing", "question", "reveal", "leaderboard"]
+        },
+        "gameType": {
+          "type": "string",
+          "enum": ["tic-tac-toe", "rock-paper-scissors", "quiz-battle", "connect-four"]
+        },
+        "round": { "type": "integer" },
+        "startedAt": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "ttt": { "type": "object" },
+        "rps": { "type": "object" },
+        "quiz": { "type": "object" },
+        "c4": { "type": "object" }
+      },
+      "required": ["phase", "gameType", "round", "startedAt", "updatedAt"]
+    },
+    "GameSubmission": {
+      "title": "GameSubmission",
+      "description": "Write-once player submission for RPS commits/reveals or Quiz Battle answers.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["rps_commit", "rps_reveal", "quiz_answer"] },
+        "uid": { "type": "string", "maxLength": 128 },
+        "allowedUids": { "type": "array", "description": "Room member UIDs permitted to read this submission (max 4)." },
+        "round": { "type": "integer" },
+        "matchStartedAt": { "type": "integer" },
+        "qIdx": { "type": "integer" },
+        "hash": { "type": "string", "maxLength": 64 },
+        "choice": { "type": "string", "enum": ["rock", "paper", "scissors"] },
+        "salt": { "type": "string", "maxLength": 64 },
+        "selectedIndex": { "type": "integer" },
+        "answeredAt": { "type": "integer" },
+        "submittedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "uid", "allowedUids", "round", "submittedAt"]
+    },
+    "MatchResult": {
+      "title": "MatchResult",
+      "description": "Immutable completed round/match outcome and scoreboard snapshot.",
+      "type": "object",
+      "properties": {
+        "gameType": {
+          "type": "string",
+          "enum": ["tic-tac-toe", "rock-paper-scissors", "quiz-battle", "connect-four"]
+        },
+        "round": { "type": "integer" },
+        "winnerUid": { "type": "string", "maxLength": 128 },
+        "resultType": { "type": "string", "maxLength": 32 },
+        "scores": { "type": "object" },
+        "recordedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["gameType", "round", "resultType", "scores", "recordedAt"]
     }
   },
   "firestore": {
     "/test/{docId}": {
-      "schema": {
-        "$ref": "#/entities/TestConnection"
-      },
+      "schema": { "$ref": "#/entities/TestConnection" },
       "description": "Startup connection probe document; read-only for the 'connection' document."
+    },
+    "/players/{uid}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Private guest player profile keyed by Firebase Auth UID."
+    },
+    "/rooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Private room document keyed by unique 6-character uppercase room code."
+    },
+    "/rooms/{roomCode}/members/{uid}": {
+      "schema": { "$ref": "#/entities/RoomMember" },
+      "description": "Room membership, seat ownership, host flag, and connection heartbeat."
+    },
+    "/rooms/{roomCode}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/GameSession" },
+      "description": "Synchronized active game session document ('current')."
+    },
+    "/rooms/{roomCode}/submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/GameSubmission" },
+      "description": "Write-once RPS cryptographic commits/reveals and Quiz Battle question answers."
+    },
+    "/rooms/{roomCode}/results/{resultId}": {
+      "schema": { "$ref": "#/entities/MatchResult" },
+      "description": "Match and round outcomes recorded when a game concludes."
     }
   }
 }

@@ -7,14 +7,762 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    // =====================================================
+    // Shared Primitive Helpers
+    // =====================================================
+
+    function isSignedIn() {
+      return request.auth != null;
     }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidName(name) {
+      return name is string && name.size() >= 2 && name.size() <= 20;
+    }
+
+    function isValidGameType(gt) {
+      return gt in ['tic-tac-toe', 'rock-paper-scissors', 'quiz-battle', 'connect-four'];
+    }
+
+    function roomPath(roomCode) {
+      return /databases/$(database)/documents/rooms/$(roomCode);
+    }
+
+    function roomDoc(roomCode) {
+      return get(roomPath(roomCode));
+    }
+
+    function roomAfterDoc(roomCode) {
+      return getAfter(roomPath(roomCode));
+    }
+
+    function isRoomMember(roomCode) {
+      return exists(roomPath(roomCode)) && request.auth.uid in roomDoc(roomCode).data.memberUids;
+    }
+
+    function sessionPath(roomCode) {
+      return /databases/$(database)/documents/rooms/$(roomCode)/sessions/current;
+    }
+
+    function sessionDoc(roomCode) {
+      return get(sessionPath(roomCode));
+    }
+
+    function rpsCommitDocId(matchStartedAt, round, uid) {
+      return 'rps_commit_' + string(matchStartedAt) + '_' + string(round) + '_' + uid;
+    }
+
+    function rpsRevealDocId(matchStartedAt, round, uid) {
+      return 'rps_reveal_' + string(matchStartedAt) + '_' + string(round) + '_' + uid;
+    }
+
+    function quizAnswerDocId(matchStartedAt, qIdx, uid) {
+      return 'quiz_' + string(matchStartedAt) + '_' + string(qIdx) + '_' + uid;
+    }
+
+    // =====================================================
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // =====================================================
+
+    function isValidPlayerProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && isValidName(data.displayName)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoom(data, roomCode) {
+      return data.keys().hasAll([
+          'code', 'hostId', 'gameType', 'maxPlayers', 'status',
+          'seats', 'memberUids', 'memberNames', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code', 'hostId', 'gameType', 'maxPlayers', 'status',
+          'seats', 'memberUids', 'memberNames', 'createdAt', 'updatedAt'
+        ])
+        && isValidRoomCode(data.code)
+        && data.code == roomCode
+        && isValidId(data.hostId)
+        && isValidGameType(data.gameType)
+        && data.maxPlayers is int
+        && data.maxPlayers >= 2
+        && data.maxPlayers <= 4
+        && data.status in ['waiting', 'playing']
+        && data.seats is map
+        && data.seats.size() >= 1
+        && data.seats.size() <= 4
+        && data.seats.keys().hasOnly(['0', '1', '2', '3'])
+        && data.memberUids is map
+        && data.memberUids.size() >= 1
+        && data.memberUids.size() <= data.maxPlayers
+        && data.memberUids.size() == data.seats.size()
+        && data.hostId in data.memberUids
+        && data.memberNames is map
+        && data.memberNames.size() == data.memberUids.size()
+        && data.memberNames.keys().hasAll(data.memberUids.keys())
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoomMember(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'name', 'seatIndex', 'isHost', 'connected', 'joinedAt', 'lastSeen', 'score'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'name', 'seatIndex', 'isHost', 'connected', 'joinedAt', 'lastSeen', 'score'
+        ])
+        && isValidId(data.uid)
+        && data.uid == uid
+        && isValidName(data.name)
+        && data.seatIndex is int
+        && data.seatIndex >= 0
+        && data.seatIndex <= 3
+        && data.isHost is bool
+        && data.connected is bool
+        && data.joinedAt is timestamp
+        && data.lastSeen is timestamp
+        && data.score is int
+        && data.score >= 0
+        && data.score <= 10000;
+    }
+
+    function isValidTttState(ttt) {
+      return ttt is map
+        && ttt.keys().hasAll([
+          'board', 'currentTurnUid', 'playerXUid', 'playerOUid',
+          'startingUid', 'winnerUid', 'winnerSymbol', 'winningLine',
+          'moveCount', 'stats'
+        ])
+        && ttt.keys().hasOnly([
+          'board', 'currentTurnUid', 'playerXUid', 'playerOUid',
+          'startingUid', 'winnerUid', 'winnerSymbol', 'winningLine',
+          'moveCount', 'stats'
+        ])
+        && ttt.board is string
+        && ttt.board.size() == 9
+        && ttt.board.matches('^[XO\\-]{9}$')
+        && isValidId(ttt.currentTurnUid)
+        && isValidId(ttt.playerXUid)
+        && isValidId(ttt.playerOUid)
+        && ttt.playerXUid != ttt.playerOUid
+        && isValidId(ttt.startingUid)
+        && (ttt.winnerUid == null || isValidId(ttt.winnerUid))
+        && (ttt.winnerSymbol == null || ttt.winnerSymbol in ['X', 'O', 'draw'])
+        && (ttt.winningLine == null || (
+          ttt.winningLine is list && ttt.winningLine.size() == 3 && ttt.winningLine[0] is int
+        ))
+        && ttt.moveCount is int
+        && ttt.moveCount >= 0
+        && ttt.moveCount <= 9
+        && ttt.stats is map
+        && ttt.stats.size() <= 2;
+    }
+
+    function isValidRpsState(rps) {
+      return rps is map
+        && rps.keys().hasAll(['p1Uid', 'p2Uid', 'deadlineAt', 'stats'])
+        && rps.keys().hasOnly(['p1Uid', 'p2Uid', 'deadlineAt', 'outcome', 'stats'])
+        && isValidId(rps.p1Uid)
+        && isValidId(rps.p2Uid)
+        && rps.p1Uid != rps.p2Uid
+        && rps.deadlineAt is int
+        && rps.deadlineAt >= 0
+        && (!('outcome' in rps) || rps.outcome == null || (
+          rps.outcome is map
+          && rps.outcome.keys().hasAll(['winnerUid', 'resultType', 'p1Choice', 'p2Choice', 'reason'])
+          && rps.outcome.keys().hasOnly(['winnerUid', 'resultType', 'p1Choice', 'p2Choice', 'reason'])
+          && (rps.outcome.winnerUid == null || isValidId(rps.outcome.winnerUid))
+          && rps.outcome.resultType in ['win', 'draw', 'timeout_win', 'double_timeout']
+          && rps.outcome.p1Choice in ['rock', 'paper', 'scissors', 'timeout']
+          && rps.outcome.p2Choice in ['rock', 'paper', 'scissors', 'timeout']
+          && rps.outcome.reason is string
+          && rps.outcome.reason.size() <= 160
+        ))
+        && rps.stats is map
+        && rps.stats.size() <= 2;
+    }
+
+    function isValidQuizState(quiz) {
+      return quiz is map
+        && quiz.keys().hasAll(['questionIds', 'currentIndex', 'questionDeadlineAt', 'revealDeadlineAt', 'scores'])
+        && quiz.keys().hasOnly(['questionIds', 'currentIndex', 'questionDeadlineAt', 'revealDeadlineAt', 'scores'])
+        && quiz.questionIds is list
+        && quiz.questionIds.size() >= 1
+        && quiz.questionIds.size() <= 20
+        && quiz.questionIds[0] is string
+        && quiz.currentIndex is int
+        && quiz.currentIndex >= 0
+        && quiz.currentIndex < quiz.questionIds.size()
+        && quiz.questionDeadlineAt is int
+        && quiz.questionDeadlineAt >= 0
+        && quiz.revealDeadlineAt is int
+        && quiz.revealDeadlineAt >= 0
+        && quiz.scores is map
+        && quiz.scores.size() <= 4;
+    }
+
+    function isValidC4State(c4) {
+      return c4 is map
+        && c4.keys().hasAll([
+          'board', 'currentTurnUid', 'redUid', 'yellowUid',
+          'startingUid', 'winnerUid', 'winnerColor', 'winningCells',
+          'moveCount', 'stats'
+        ])
+        && c4.keys().hasOnly([
+          'board', 'currentTurnUid', 'redUid', 'yellowUid',
+          'startingUid', 'lastMove', 'winnerUid', 'winnerColor',
+          'winningCells', 'moveCount', 'stats'
+        ])
+        && c4.board is string
+        && c4.board.size() == 42
+        && c4.board.matches('^[RY\\.]{42}$')
+        && isValidId(c4.currentTurnUid)
+        && isValidId(c4.redUid)
+        && isValidId(c4.yellowUid)
+        && c4.redUid != c4.yellowUid
+        && isValidId(c4.startingUid)
+        && (!('lastMove' in c4) || c4.lastMove == null || (
+          c4.lastMove is map
+          && c4.lastMove.keys().hasAll(['row', 'col', 'color'])
+          && c4.lastMove.keys().hasOnly(['row', 'col', 'color'])
+          && c4.lastMove.row is int && c4.lastMove.row >= 0 && c4.lastMove.row <= 5
+          && c4.lastMove.col is int && c4.lastMove.col >= 0 && c4.lastMove.col <= 6
+          && c4.lastMove.color in ['R', 'Y']
+        ))
+        && (c4.winnerUid == null || isValidId(c4.winnerUid))
+        && (c4.winnerColor == null || c4.winnerColor in ['R', 'Y', 'draw'])
+        && (c4.winningCells == null || (
+          c4.winningCells is list && c4.winningCells.size() == 4 && c4.winningCells[0] is int
+        ))
+        && c4.moveCount is int
+        && c4.moveCount >= 0
+        && c4.moveCount <= 42
+        && c4.stats is map
+        && c4.stats.size() <= 2;
+    }
+
+    function isValidGameSession(data) {
+      return data.keys().hasAll(['phase', 'gameType', 'round', 'startedAt', 'updatedAt'])
+        && data.keys().hasOnly(['phase', 'gameType', 'round', 'startedAt', 'updatedAt', 'ttt', 'rps', 'quiz', 'c4'])
+        && data.phase in ['waiting', 'playing', 'finished', 'choosing', 'revealing', 'question', 'reveal', 'leaderboard']
+        && isValidGameType(data.gameType)
+        && data.round is int
+        && data.round >= 0
+        && data.round <= 1000
+        && data.startedAt is int
+        && data.startedAt >= 0
+        && data.updatedAt is timestamp
+        && (!('ttt' in data) || isValidTttState(data.ttt))
+        && (!('rps' in data) || isValidRpsState(data.rps))
+        && (!('quiz' in data) || isValidQuizState(data.quiz))
+        && (!('c4' in data) || isValidC4State(data.c4));
+    }
+
+    function isValidGameSubmission(data) {
+      return data.keys().hasAll(['type', 'uid', 'allowedUids', 'round', 'submittedAt'])
+        && data.type in ['rps_commit', 'rps_reveal', 'quiz_answer']
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.allowedUids is list
+        && data.allowedUids.size() >= 2
+        && data.allowedUids.size() <= 4
+        && data.allowedUids[0] is string
+        && data.uid in data.allowedUids
+        && data.round is int
+        && data.round >= 1
+        && data.round <= 1000
+        && data.submittedAt is timestamp
+        && (
+          (data.type == 'rps_commit'
+            && data.keys().hasOnly(['type', 'uid', 'allowedUids', 'round', 'matchStartedAt', 'hash', 'submittedAt'])
+            && data.keys().hasAll(['matchStartedAt', 'hash'])
+            && data.matchStartedAt is int
+            && data.matchStartedAt > 0
+            && data.hash is string
+            && data.hash.size() == 64
+            && data.hash.matches('^[a-f0-9]{64}$')
+          ) ||
+          (data.type == 'rps_reveal'
+            && data.keys().hasOnly(['type', 'uid', 'allowedUids', 'round', 'matchStartedAt', 'choice', 'salt', 'submittedAt'])
+            && data.keys().hasAll(['matchStartedAt', 'choice', 'salt'])
+            && data.matchStartedAt is int
+            && data.matchStartedAt > 0
+            && data.choice in ['rock', 'paper', 'scissors']
+            && data.salt is string
+            && data.salt.size() >= 16
+            && data.salt.size() <= 64
+          ) ||
+          (data.type == 'quiz_answer'
+            && data.keys().hasOnly(['type', 'uid', 'allowedUids', 'round', 'matchStartedAt', 'qIdx', 'selectedIndex', 'answeredAt', 'submittedAt'])
+            && data.keys().hasAll(['matchStartedAt', 'qIdx', 'selectedIndex', 'answeredAt'])
+            && data.matchStartedAt is int
+            && data.matchStartedAt > 0
+            && data.qIdx is int
+            && data.qIdx >= 0
+            && data.qIdx < 20
+            && data.selectedIndex is int
+            && data.selectedIndex >= 0
+            && data.selectedIndex <= 3
+            && data.answeredAt is int
+            && data.answeredAt > 0
+          )
+        );
+    }
+
+    function isValidMatchResult(data) {
+      return data.keys().hasAll(['gameType', 'round', 'winnerUid', 'resultType', 'scores', 'recordedAt'])
+        && data.keys().hasOnly(['gameType', 'round', 'winnerUid', 'resultType', 'scores', 'recordedAt'])
+        && isValidGameType(data.gameType)
+        && data.round is int
+        && data.round >= 1
+        && data.round <= 1000
+        && (data.winnerUid == null || isValidId(data.winnerUid))
+        && data.resultType is string
+        && data.resultType.size() >= 1
+        && data.resultType.size() <= 32
+        && data.scores is map
+        && data.scores.size() <= 4
+        && data.recordedAt is timestamp;
+    }
+
+    // =====================================================
+    // Collection Rules
+    // =====================================================
 
     // Startup connection check document (no PII, read-only probe)
     match /test/{docId} {
       allow get: if isValidId(docId) && docId == 'connection';
       allow list, create, update, delete: if false;
+    }
+
+    // Private guest player profiles (owner-only)
+    match /players/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidPlayerProfile(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidPlayerProfile(incoming(), uid)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Private multiplayer rooms (keyed by 6-char uppercase code)
+    match /rooms/{roomCode} {
+      allow get: if isSignedIn()
+        && isValidRoomCode(roomCode)
+        && (
+          resource == null
+          || request.auth.uid in existing().memberUids
+          || existing().status == 'waiting'
+        );
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidRoomCode(roomCode)
+        && isValidRoom(incoming(), roomCode)
+        && incoming().hostId == request.auth.uid
+        && incoming().status == 'waiting'
+        && incoming().memberUids.size() == 1
+        && request.auth.uid in incoming().memberUids
+        && incoming().memberUids[request.auth.uid] == true
+        && incoming().seats.size() == 1
+        && ('0' in incoming().seats)
+        && incoming().seats['0'] == request.auth.uid
+        && request.auth.uid in incoming().memberNames
+        && isValidName(incoming().memberNames[request.auth.uid])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/rooms/$(roomCode)/members/$(request.auth.uid))
+        && existsAfter(sessionPath(roomCode));
+
+      allow update: if isSignedIn()
+        && isValidRoomCode(roomCode)
+        && isValidRoom(incoming(), roomCode)
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Join waiting room
+          (
+            existing().status == 'waiting'
+            && !(request.auth.uid in existing().memberUids)
+            && request.auth.uid in incoming().memberUids
+            && incoming().memberUids[request.auth.uid] == true
+            && incoming().memberUids.size() == existing().memberUids.size() + 1
+            && incoming().memberUids.keys().hasAll(existing().memberUids.keys())
+            && incoming().seats.size() == existing().seats.size() + 1
+            && incoming().seats.keys().hasAll(existing().seats.keys())
+            && incoming().memberNames.keys().hasAll(existing().memberNames.keys())
+            && request.auth.uid in incoming().memberNames
+            && isValidName(incoming().memberNames[request.auth.uid])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['seats', 'memberUids', 'memberNames', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/rooms/$(roomCode)/members/$(request.auth.uid))
+          ) ||
+          // Action: Leave room (with atomic host promotion if outgoing user is host)
+          (
+            request.auth.uid in existing().memberUids
+            && !(request.auth.uid in incoming().memberUids)
+            && incoming().memberUids.size() == existing().memberUids.size() - 1
+            && existing().memberUids.keys().hasAll(incoming().memberUids.keys())
+            && incoming().seats.size() == existing().seats.size() - 1
+            && existing().seats.keys().hasAll(incoming().seats.keys())
+            && !(request.auth.uid in incoming().memberNames)
+            && existing().memberNames.keys().hasAll(incoming().memberNames.keys())
+            && (
+              existing().hostId == request.auth.uid
+                ? (
+                    incoming().hostId in existing().memberUids
+                    && incoming().hostId != request.auth.uid
+                    && incoming().diff(existing()).affectedKeys().hasOnly(['hostId', 'seats', 'memberUids', 'memberNames', 'updatedAt'])
+                  )
+                : (
+                    incoming().hostId == existing().hostId
+                    && incoming().diff(existing()).affectedKeys().hasOnly(['seats', 'memberUids', 'memberNames', 'updatedAt'])
+                  )
+            )
+            && !existsAfter(/databases/$(database)/documents/rooms/$(roomCode)/members/$(request.auth.uid))
+          ) ||
+          // Action: Host updates game mode or room capacity in waiting lobby
+          (
+            existing().hostId == request.auth.uid
+            && existing().status == 'waiting'
+            && incoming().maxPlayers >= existing().memberUids.size()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['gameType', 'maxPlayers', 'updatedAt'])
+          ) ||
+          // Action: Host starts match
+          (
+            existing().hostId == request.auth.uid
+            && existing().status == 'waiting'
+            && incoming().status == 'playing'
+            && existing().memberUids.size() >= 2
+            && (existing().gameType == 'quiz-battle' || existing().memberUids.size() <= 2)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && getAfter(sessionPath(roomCode)).data.gameType == existing().gameType
+          ) ||
+          // Action: Host returns everyone to waiting room
+          (
+            existing().hostId == request.auth.uid
+            && existing().status == 'playing'
+            && incoming().status == 'waiting'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && getAfter(sessionPath(roomCode)).data.phase == 'waiting'
+          )
+        );
+
+      allow delete: if isSignedIn()
+        && isValidRoomCode(roomCode)
+        && request.auth.uid in existing().memberUids
+        && existing().memberUids.size() == 1
+        && !existsAfter(/databases/$(database)/documents/rooms/$(roomCode)/members/$(request.auth.uid));
+
+      // Room members subcollection (presence, seat assignment, host flag)
+      match /members/{uid} {
+        allow get: if isSignedIn() && isValidRoomCode(roomCode) && isValidId(uid) && isRoomMember(roomCode);
+        allow list: if false;
+
+        allow create: if isSignedIn()
+          && isValidRoomCode(roomCode)
+          && isValidId(uid)
+          && uid == request.auth.uid
+          && isValidRoomMember(incoming(), uid)
+          && incoming().score == 0
+          && incoming().joinedAt == request.time
+          && incoming().lastSeen == request.time
+          && roomAfterDoc(roomCode).data.memberUids[uid] == true
+          && roomAfterDoc(roomCode).data.seats[string(incoming().seatIndex)] == uid
+          && incoming().isHost == (roomAfterDoc(roomCode).data.hostId == uid);
+
+        allow update: if isSignedIn()
+          && isValidRoomCode(roomCode)
+          && isValidId(uid)
+          && isValidRoomMember(incoming(), uid)
+          && incoming().uid == existing().uid
+          && incoming().seatIndex == existing().seatIndex
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().score == existing().score
+          && incoming().lastSeen == request.time
+          && isRoomMember(roomCode)
+          && (
+            // Action: Member presence heartbeat or reconnect name refresh
+            (
+              uid == request.auth.uid
+              && incoming().isHost == existing().isHost
+              && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'connected', 'lastSeen'])
+            ) ||
+            // Action: Outgoing host promotes next member atomically during leave transaction
+            (
+              roomDoc(roomCode).data.hostId == request.auth.uid
+              && uid != request.auth.uid
+              && roomAfterDoc(roomCode).data.hostId == uid
+              && incoming().isHost == true
+              && incoming().diff(existing()).affectedKeys().hasOnly(['isHost', 'lastSeen'])
+            )
+          );
+
+        allow delete: if isSignedIn()
+          && isValidRoomCode(roomCode)
+          && isValidId(uid)
+          && uid == request.auth.uid
+          && isRoomMember(roomCode)
+          && (
+            !existsAfter(roomPath(roomCode))
+            || !(uid in roomAfterDoc(roomCode).data.memberUids)
+          );
+      }
+
+      // Active game session state ('current' doc only)
+      match /sessions/{sessionId} {
+        allow get: if isSignedIn()
+          && isValidRoomCode(roomCode)
+          && sessionId == 'current'
+          && isRoomMember(roomCode);
+        allow list: if false;
+
+        allow create: if isSignedIn()
+          && isValidRoomCode(roomCode)
+          && sessionId == 'current'
+          && isValidGameSession(incoming())
+          && incoming().phase == 'waiting'
+          && incoming().round == 0
+          && incoming().updatedAt == request.time
+          && roomAfterDoc(roomCode).data.hostId == request.auth.uid;
+
+        allow update: if isSignedIn()
+          && isValidRoomCode(roomCode)
+          && sessionId == 'current'
+          && isValidGameSession(incoming())
+          && incoming().updatedAt == request.time
+          && isRoomMember(roomCode)
+          && (
+            // Action: Host starts match from waiting lobby
+            (
+              roomDoc(roomCode).data.hostId == request.auth.uid
+              && existing().phase == 'waiting'
+              && incoming().gameType == roomDoc(roomCode).data.gameType
+              && incoming().round == 1
+              && incoming().startedAt > 0
+              && roomAfterDoc(roomCode).data.status == 'playing'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['phase', 'gameType', 'round', 'startedAt', 'updatedAt', 'ttt', 'rps', 'quiz', 'c4'])
+            ) ||
+            // Action: Host returns everyone to waiting lobby
+            (
+              roomDoc(roomCode).data.hostId == request.auth.uid
+              && existing().phase != 'waiting'
+              && incoming().phase == 'waiting'
+              && incoming().round == 0
+              && roomAfterDoc(roomCode).data.status == 'waiting'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['phase', 'gameType', 'round', 'startedAt', 'updatedAt', 'ttt', 'rps', 'quiz', 'c4'])
+            ) ||
+            // Action: Tic Tac Toe active-turn move
+            (
+              existing().gameType == 'tic-tac-toe'
+              && incoming().gameType == existing().gameType
+              && existing().phase == 'playing'
+              && existing().ttt.currentTurnUid == request.auth.uid
+              && incoming().ttt.playerXUid == existing().ttt.playerXUid
+              && incoming().ttt.playerOUid == existing().ttt.playerOUid
+              && incoming().ttt.startingUid == existing().ttt.startingUid
+              && incoming().ttt.moveCount == existing().ttt.moveCount + 1
+              && (incoming().phase == 'finished' || incoming().ttt.currentTurnUid != existing().ttt.currentTurnUid)
+              && incoming().round == existing().round
+              && incoming().diff(existing()).affectedKeys().hasOnly(['phase', 'ttt', 'updatedAt'])
+            ) ||
+            // Action: Tic Tac Toe rematch from finished state
+            (
+              existing().gameType == 'tic-tac-toe'
+              && incoming().gameType == existing().gameType
+              && existing().phase == 'finished'
+              && incoming().phase == 'playing'
+              && incoming().round == existing().round + 1
+              && incoming().ttt.playerXUid == existing().ttt.playerXUid
+              && incoming().ttt.playerOUid == existing().ttt.playerOUid
+              && incoming().ttt.board == '---------'
+              && incoming().ttt.winnerUid == null
+              && incoming().ttt.winnerSymbol == null
+              && incoming().ttt.winningLine == null
+              && incoming().ttt.moveCount == 0
+              && incoming().diff(existing()).affectedKeys().hasOnly(['phase', 'round', 'startedAt', 'ttt', 'updatedAt'])
+            ) ||
+            // Action: Connect Four active-turn move
+            (
+              existing().gameType == 'connect-four'
+              && incoming().gameType == existing().gameType
+              && existing().phase == 'playing'
+              && existing().c4.currentTurnUid == request.auth.uid
+              && incoming().c4.redUid == existing().c4.redUid
+              && incoming().c4.yellowUid == existing().c4.yellowUid
+              && incoming().c4.startingUid == existing().c4.startingUid
+              && incoming().c4.moveCount == existing().c4.moveCount + 1
+              && (incoming().phase == 'finished' || incoming().c4.currentTurnUid != existing().c4.currentTurnUid)
+              && incoming().round == existing().round
+              && incoming().diff(existing()).affectedKeys().hasOnly(['phase', 'c4', 'updatedAt'])
+            ) ||
+            // Action: Connect Four rematch from finished state
+            (
+              existing().gameType == 'connect-four'
+              && incoming().gameType == existing().gameType
+              && existing().phase == 'finished'
+              && incoming().phase == 'playing'
+              && incoming().round == existing().round + 1
+              && incoming().c4.redUid == existing().c4.redUid
+              && incoming().c4.yellowUid == existing().c4.yellowUid
+              && incoming().c4.board == '..........................................'
+              && incoming().c4.winnerUid == null
+              && incoming().c4.winnerColor == null
+              && incoming().c4.winningCells == null
+              && incoming().c4.moveCount == 0
+              && incoming().diff(existing()).affectedKeys().hasOnly(['phase', 'round', 'startedAt', 'c4', 'updatedAt'])
+            ) ||
+            // Action: Rock Paper Scissors resolve round
+            (
+              existing().gameType == 'rock-paper-scissors'
+              && incoming().gameType == existing().gameType
+              && existing().phase == 'choosing'
+              && incoming().phase == 'finished'
+              && incoming().rps.p1Uid == existing().rps.p1Uid
+              && incoming().rps.p2Uid == existing().rps.p2Uid
+              && incoming().rps.outcome != null
+              && incoming().round == existing().round
+              && incoming().diff(existing()).affectedKeys().hasOnly(['phase', 'rps', 'updatedAt'])
+            ) ||
+            // Action: Rock Paper Scissors next round
+            (
+              existing().gameType == 'rock-paper-scissors'
+              && incoming().gameType == existing().gameType
+              && existing().phase == 'finished'
+              && incoming().phase == 'choosing'
+              && incoming().round == existing().round + 1
+              && incoming().rps.p1Uid == existing().rps.p1Uid
+              && incoming().rps.p2Uid == existing().rps.p2Uid
+              && incoming().rps.outcome == null
+              && incoming().diff(existing()).affectedKeys().hasOnly(['phase', 'round', 'startedAt', 'rps', 'updatedAt'])
+            ) ||
+            // Action: Quiz Battle phase transition (question -> reveal -> question/leaderboard)
+            (
+              existing().gameType == 'quiz-battle'
+              && incoming().gameType == existing().gameType
+              && existing().phase in ['question', 'reveal']
+              && incoming().phase in ['question', 'reveal', 'leaderboard']
+              && incoming().quiz.questionIds == existing().quiz.questionIds
+              && incoming().quiz.currentIndex >= existing().quiz.currentIndex
+              && incoming().quiz.currentIndex <= existing().quiz.currentIndex + 1
+              && incoming().startedAt == existing().startedAt
+              && incoming().diff(existing()).affectedKeys().hasOnly(['phase', 'round', 'quiz', 'updatedAt'])
+            ) ||
+            // Action: Quiz Battle rematch by host from leaderboard
+            (
+              roomDoc(roomCode).data.hostId == request.auth.uid
+              && existing().gameType == 'quiz-battle'
+              && incoming().gameType == existing().gameType
+              && existing().phase == 'leaderboard'
+              && incoming().phase == 'question'
+              && incoming().round == existing().round + 1
+              && incoming().startedAt > existing().startedAt
+              && incoming().diff(existing()).affectedKeys().hasOnly(['phase', 'round', 'startedAt', 'quiz', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isSignedIn()
+          && isValidRoomCode(roomCode)
+          && sessionId == 'current'
+          && isRoomMember(roomCode)
+          && !existsAfter(roomPath(roomCode));
+      }
+
+      // Write-once player submissions (RPS commit/reveal + Quiz answers)
+      match /submissions/{submissionId} {
+        allow get: if isSignedIn()
+          && isValidRoomCode(roomCode)
+          && isValidId(submissionId)
+          && isRoomMember(roomCode);
+
+        // Cost-optimized member-scoped query enforcement (zero get() in list rule)
+        allow list: if isSignedIn() && request.auth.uid in resource.data.allowedUids;
+
+        allow create: if isSignedIn()
+          && isValidRoomCode(roomCode)
+          && isValidId(submissionId)
+          && isValidGameSubmission(incoming())
+          && incoming().submittedAt == request.time
+          && isRoomMember(roomCode)
+          && roomDoc(roomCode).data.memberUids.keys().hasAll(incoming().allowedUids)
+          && incoming().allowedUids.hasAll(roomDoc(roomCode).data.memberUids.keys())
+          && exists(sessionPath(roomCode))
+          && (
+            (
+              incoming().type == 'rps_commit'
+              && submissionId == rpsCommitDocId(incoming().matchStartedAt, incoming().round, request.auth.uid)
+              && sessionDoc(roomCode).data.gameType == 'rock-paper-scissors'
+              && sessionDoc(roomCode).data.phase == 'choosing'
+              && sessionDoc(roomCode).data.round == incoming().round
+              && sessionDoc(roomCode).data.startedAt == incoming().matchStartedAt
+            ) ||
+            (
+              incoming().type == 'rps_reveal'
+              && submissionId == rpsRevealDocId(incoming().matchStartedAt, incoming().round, request.auth.uid)
+              && sessionDoc(roomCode).data.gameType == 'rock-paper-scissors'
+              && sessionDoc(roomCode).data.phase == 'choosing'
+              && sessionDoc(roomCode).data.round == incoming().round
+              && sessionDoc(roomCode).data.startedAt == incoming().matchStartedAt
+              && exists(/databases/$(database)/documents/rooms/$(roomCode)/submissions/$(rpsCommitDocId(incoming().matchStartedAt, incoming().round, request.auth.uid)))
+            ) ||
+            (
+              incoming().type == 'quiz_answer'
+              && submissionId == quizAnswerDocId(incoming().matchStartedAt, incoming().qIdx, request.auth.uid)
+              && sessionDoc(roomCode).data.gameType == 'quiz-battle'
+              && sessionDoc(roomCode).data.phase == 'question'
+              && sessionDoc(roomCode).data.startedAt == incoming().matchStartedAt
+              && sessionDoc(roomCode).data.quiz.currentIndex == incoming().qIdx
+            )
+          );
+
+        allow update, delete: if false;
+      }
+
+      // Immutable match/round result records
+      match /results/{resultId} {
+        allow get: if isSignedIn()
+          && isValidRoomCode(roomCode)
+          && isValidId(resultId)
+          && isRoomMember(roomCode);
+        allow list: if false;
+        allow create: if isSignedIn()
+          && isValidRoomCode(roomCode)
+          && isValidId(resultId)
+          && isValidMatchResult(incoming())
+          && incoming().recordedAt == request.time
+          && isRoomMember(roomCode);
+        allow update, delete: if false;
+      }
     }
   }
 }

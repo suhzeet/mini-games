@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { QUIZ_QUESTIONS } from '../src/data/quizQuestions.ts';
+import { resolveFirestoreDbId } from '../src/lib/firebase.ts';
 import {
   generateRoomCode,
   normalizeRoomCode,
@@ -58,82 +59,59 @@ test('Room helpers: code generation, normalization, and display name validation'
   assert.equal(validateDisplayName('A'), 'Display name must be at least 2 characters.');
   assert.equal(validateDisplayName('   '), 'Display name must be at least 2 characters.');
   assert.equal(validateDisplayName('Alex'), null);
-  assert.equal(validateDisplayName('A'.repeat(25)), null); // sanitized & sliced to 20 chars
+  assert.equal(validateDisplayName('A'.repeat(25)), null);
 });
 
-test('RTDB security rules: hardened against unauthorized reads, out-of-turn bypass, and tampering', () => {
-  const rulesPath = path.resolve(process.cwd(), 'database.rules.json');
-  const raw = fs.readFileSync(rulesPath, 'utf8');
-  const parsed = JSON.parse(raw);
+test('Firestore security rules: hardened against unauthorized access, out-of-turn moves, and tampering', () => {
+  const rulesPath = path.resolve(process.cwd(), 'firestore.rules');
+  const rules = fs.readFileSync(rulesPath, 'utf8');
 
-  // Never allow public .read: true or .write: true anywhere in the rule tree
-  const assertNoPublicBooleans = (node: unknown, nodePath: string) => {
-    if (!node || typeof node !== 'object') return;
-    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
-      if (k === '.read' || k === '.write') {
-        assert.notEqual(v, true, `Public ${k}: true is forbidden at ${nodePath}`);
-      } else {
-        assertNoPublicBooleans(v, `${nodePath}.${k}`);
-      }
-    }
-  };
-  assertNoPublicBooleans(parsed.rules, 'rules');
+  assert.match(rules, /rules_version = '2';/);
+  assert.match(rules, /match \/\{document=\*\*\} \{\s*allow read, write: if false;\s*\}/);
 
-  assert.equal(parsed.rules['.read'], false);
-  assert.equal(parsed.rules['.write'], false);
-  assert.equal(parsed.rules.rooms['.read'], false);
+  // Never allow public reads/writes
+  assert.ok(!/allow\s+(read|write|get|list|create|update|delete)\s*:\s*if\s+true\s*;/.test(rules));
+  assert.ok(!/allow\s+list\s*:\s*if\s+isSignedIn\(\)\s*;/.test(rules));
 
-  const roomRule = parsed.rules.rooms['$roomCode'];
-  assert.match(roomRule['.read'], /auth != null/);
-  assert.match(roomRule['.read'], /\^\[A-Z0-9\]\{6\}\$/);
-  // Existing room / gameState must only be readable by members
-  assert.match(roomRule['.read'], /data\.child\('players'\)\.hasChild\(auth\.uid\)/);
-  assert.equal(roomRule.gameState['.read'], undefined);
+  // Verify blueprint collections are all present and secured
+  for (const collectionMatch of [
+    'match /test/{docId}',
+    'match /players/{uid}',
+    'match /rooms/{roomCode}',
+    'match /members/{uid}',
+    'match /sessions/{sessionId}',
+    'match /submissions/{submissionId}',
+    'match /results/{resultId}',
+  ]) {
+    assert.ok(rules.includes(collectionMatch), `Missing rule block for ${collectionMatch}`);
+  }
 
-  // Last-player leaveRoom cleanup must not fail when players/seats become empty
-  assert.match(roomRule['.validate'], /!newData\.child\('players'\)\.exists\(\)/);
+  // Verify turn locks and finished-phase rematch gating for TTT & Connect Four
+  assert.match(rules, /existing\(\)\.ttt\.currentTurnUid == request\.auth\.uid/);
+  assert.match(rules, /existing\(\)\.c4\.currentTurnUid == request\.auth\.uid/);
+  assert.match(rules, /incoming\(\)\.ttt\.moveCount == existing\(\)\.ttt\.moveCount \+ 1/);
+  assert.match(rules, /incoming\(\)\.c4\.moveCount == existing\(\)\.c4\.moveCount \+ 1/);
 
-  // Host must not be able to overwrite another player's name/connected fields; only isHost on transfer
-  const playerWrite: string = roomRule.players['$uid']['.write'];
-  assert.match(playerWrite, /\$uid === auth\.uid/);
-  assert.ok(!playerWrite.includes("hostId').val() === auth.uid"));
-  assert.match(roomRule.players['$uid'].isHost['.write'], /hostId'\)\.val\(\) === auth\.uid/);
+  // Verify RPS commit-before-reveal and Quiz answer immutability
+  assert.match(rules, /exists\(\/databases\/\$\(database\)\/documents\/rooms\/\$\(roomCode\)\/submissions\/\$\(rpsCommitDocId/);
+  assert.match(rules, /sessionDoc\(roomCode\)\.data\.quiz\.currentIndex == incoming\(\)\.qIdx/);
+  assert.match(rules, /allow update, delete: if false;/);
 
-  // Ensure seat release does not depend on maxPlayers
-  assert.match(roomRule.seats['$seatIndex']['.write'], /data\.val\(\) === auth\.uid && !newData\.exists\(\)/);
+  // Verify RTDB rules artifact was removed
+  assert.equal(fs.existsSync(path.resolve(process.cwd(), 'database.rules.json')), false);
+});
 
-  const gameStateRule = roomRule.gameState;
-  const gsWrite: string = gameStateRule['.write'];
-
-  // Ensure host cannot bypass turn lock unconditionally during TTT / C4 play
-  assert.ok(
-    !gsWrite.includes("(root.child('rooms').child($roomCode).child('hostId').val() === auth.uid ||"),
-    'Host must not have unconditional write bypass on gameState'
+test('Firestore DB ID resolution: preserves AI Studio database ID over default placeholder', () => {
+  assert.equal(
+    resolveFirestoreDbId('(default)', 'ai-studio-8a318ee5-5841-40e8-83fe-18fe9ff46468'),
+    'ai-studio-8a318ee5-5841-40e8-83fe-18fe9ff46468'
   );
-  assert.match(gsWrite, /currentTurnUid.*=== auth\.uid/);
-
-  // Ensure TTT & C4 enforce turn change while playing and lock finished state to rematch only
-  assert.match(gameStateRule.ttt['.validate'], /currentTurnUid.*!== data\.child\('currentTurnUid'\)/);
-  assert.match(gameStateRule.ttt['.validate'], /data\.parent\(\)\.child\('phase'\)\.val\(\) === 'finished'/);
-  assert.match(gameStateRule.c4['.validate'], /currentTurnUid.*!== data\.child\('currentTurnUid'\)/);
-  assert.match(gameStateRule.c4['.validate'], /data\.parent\(\)\.child\('phase'\)\.val\(\) === 'finished'/);
-
-  // Ensure RPS commits/reveals are write-once by owner during active round and preserved on resolve
-  assert.match(gameStateRule.rps.commits['$uid']['.write'], /!data\.exists\(\)/);
-  assert.match(gameStateRule.rps.commits['$uid']['.write'], /phase'\)\.val\(\) === 'choosing'/);
-  assert.match(gameStateRule.rps.reveals['$uid']['.write'], /!data\.exists\(\)/);
-  assert.match(gameStateRule.rps.reveals['$uid']['.write'], /commits'\)\.hasChild\(\$uid\)/);
-  assert.match(gameStateRule.rps['.validate'], /commits'\)\.child\(data\.child\('p1Uid'\)/);
-
-  // Ensure Quiz answers are write-once for active questionIndex, questionIds locked until leaderboard, and scores bounded
-  assert.match(gameStateRule.quiz.answers['$qIdx']['$uid']['.write'], /!data\.exists\(\)/);
-  assert.match(gameStateRule.quiz.answers['$qIdx']['$uid']['.write'], /currentIndex'\)\.val\(\) \+ ''\) === \$qIdx/);
-  assert.match(gameStateRule.quiz.questionIds['$idx']['.validate'], /phase'\)\.val\(\) === 'leaderboard' \|\| newData\.val\(\) === data\.val\(\)/);
-  assert.match(gameStateRule.quiz.scores['$uid']['.validate'], /% 10 === 0/);
-
-  // Ensure player.score cannot be directly modified by clients
-  assert.match(
-    roomRule.players['$uid'].score['.validate'],
-    /!data\.exists\(\) \? newData\.val\(\) === 0 : newData\.val\(\) === data\.val\(\)/
+  assert.equal(
+    resolveFirestoreDbId(undefined, 'ai-studio-8a318ee5-5841-40e8-83fe-18fe9ff46468'),
+    'ai-studio-8a318ee5-5841-40e8-83fe-18fe9ff46468'
+  );
+  assert.equal(
+    resolveFirestoreDbId('custom-fs-db', 'ai-studio-8a318ee5-5841-40e8-83fe-18fe9ff46468'),
+    'custom-fs-db'
   );
 });

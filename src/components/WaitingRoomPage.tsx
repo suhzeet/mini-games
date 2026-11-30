@@ -26,14 +26,14 @@ import { GameId, PlayerInfo, RoomData } from '../types/game';
 interface WaitingRoomPageProps {
   room: RoomData;
   currentUid: string;
-  rtdbConnected: boolean;
+  syncConnected: boolean;
   onLeftRoom: () => void;
 }
 
 export function WaitingRoomPage({
   room,
   currentUid,
-  rtdbConnected,
+  syncConnected,
   onLeftRoom,
 }: WaitingRoomPageProps) {
   const [copiedCode, setCopiedCode] = useState(false);
@@ -135,7 +135,7 @@ export function WaitingRoomPage({
             <span className="text-cyan-300">Waiting Room</span>
             <span aria-hidden="true" className="text-slate-600">·</span>
             <span className="inline-flex items-center gap-1.5 text-slate-300">
-              {rtdbConnected ? (
+              {syncConnected ? (
                 <>
                   <Wifi className="w-3.5 h-3.5 text-emerald-400" />
                   <span>Live Sync Connected</span>

@@ -1,22 +1,24 @@
 import { useState } from 'react';
 import { Check, Copy, ExternalLink, ShieldCheck, X } from 'lucide-react';
-import { firebaseProjectId, rtdbDatabaseUrl } from '../lib/firebase';
+import { firebaseProjectId, firestoreDatabaseId } from '../lib/firebase';
 
 interface FirebaseSetupModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-const SAMPLE_RULES_SNIPPET = `{
-  "rules": {
-    ".read": false,
-    ".write": false,
-    "rooms": {
-      ".read": false,
-      "$roomCode": {
-        ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{6}$/) && (!data.exists() || data.child('players').hasChild(auth.uid))",
-        ".write": "auth != null && $roomCode.matches(/^[A-Z0-9]{6}$/) && ((!data.exists() && newData.exists() && newData.child('hostId').val() === auth.uid) || (data.exists() && !newData.exists() && !data.child('players').hasChildren()))"
-      }
+const SAMPLE_RULES_SNIPPET = `rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+    match /rooms/{roomCode} {
+      allow get: if request.auth != null
+        && (resource == null
+          || request.auth.uid in resource.data.memberUids
+          || resource.data.status == 'waiting');
+      allow list: if false;
     }
   }
 }`;
@@ -53,10 +55,10 @@ export function FirebaseSetupModal({ isOpen, onClose }: FirebaseSetupModalProps)
             </div>
             <div>
               <h2 id="firebase-setup-title" className="font-display text-xl font-bold text-white">
-                Free-Tier Firebase Multiplayer Setup
+                AI Studio Cloud Firestore & Auth Setup
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Spark free plan · No billing account required
+                Starter Tier · Cloud Firestore & Anonymous Auth · No billing account required
               </p>
             </div>
           </div>
@@ -72,11 +74,19 @@ export function FirebaseSetupModal({ isOpen, onClose }: FirebaseSetupModalProps)
         </div>
 
         <div className="mb-6 p-4 rounded-xl bg-[#131D35] border border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs text-slate-400">Provisioned Firebase Project ID</p>
-            <p className="font-mono text-sm font-semibold text-cyan-300 mt-0.5">
-              {firebaseProjectId}
-            </p>
+          <div className="space-y-1">
+            <div>
+              <p className="text-xs text-slate-400">Connected Firebase Project ID</p>
+              <p className="font-mono text-sm font-semibold text-cyan-300 mt-0.5">
+                {firebaseProjectId}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-slate-400">Managed Cloud Firestore Database ID</p>
+              <p className="font-mono text-xs font-medium text-slate-200 mt-0.5">
+                {firestoreDatabaseId}
+              </p>
+            </div>
           </div>
           <button
             type="button"
@@ -105,36 +115,36 @@ export function FirebaseSetupModal({ isOpen, onClose }: FirebaseSetupModalProps)
               </a>
             </div>
             <p className="text-slate-400 text-xs leading-relaxed">
-              In Firebase Console, open <strong className="text-slate-200">Authentication → Sign-in method</strong>, select <strong className="text-slate-200">Anonymous</strong>, toggle Enable, and click Save.
+              In Firebase Console, open <strong className="text-slate-200">Authentication → Sign-in method</strong>, ensure <strong className="text-slate-200">Anonymous</strong> is enabled so guest players can create and join rooms without registering.
             </p>
           </li>
 
           <li className="p-4 rounded-xl bg-[#111829] border border-slate-800/80">
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <span className="font-semibold text-white">
-                2. Create Realtime Database (Free Spark Plan)
+                2. Connected Managed Cloud Firestore Database
               </span>
               <a
-                href={`${consoleBase}/database`}
+                href={`${consoleBase}/firestore/databases`}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-xs text-cyan-400 hover:text-cyan-300 whitespace-nowrap"
               >
-                Open Database Console
+                Open Firestore Console
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
             <p className="text-slate-400 text-xs leading-relaxed">
-              Open <strong className="text-slate-200">Build → Realtime Database → Create Database</strong>. Choose the <strong className="text-slate-200">United States (us-central1)</strong> region so the default URL matches <span className="font-mono text-slate-200">{rtdbDatabaseUrl}</span>, and start in <strong className="text-slate-200">Locked mode</strong>.
+              This app connects directly to your Google AI Studio managed Firestore database <span className="font-mono text-slate-200">{firestoreDatabaseId}</span> configured in <span className="font-mono text-slate-200">firebase-applet-config.json</span>.
             </p>
           </li>
 
           <li className="p-4 rounded-xl bg-[#111829] border border-slate-800/80">
             <div className="font-semibold text-white mb-1.5">
-              3. Publish Security Rules from database.rules.json
+              3. Deploy Hardened Firestore Security Rules
             </div>
             <p className="text-slate-400 text-xs leading-relaxed mb-3">
-              Copy the full contents of <span className="font-mono text-slate-200">database.rules.json</span> from your project root into <strong className="text-slate-200">Realtime Database → Rules</strong> and click <strong className="text-slate-200">Publish</strong>.
+              Security rules in <span className="font-mono text-slate-200">firestore.rules</span> enforce room membership, turn locks, write-once RPS/Quiz submissions, and strict schema validation.
             </p>
             <pre className="p-3 rounded-lg bg-[#080D1A] border border-slate-800 text-[11px] font-mono text-slate-300 overflow-x-auto">
               {SAMPLE_RULES_SNIPPET}

@@ -1,7 +1,12 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged, signInAnonymously, User } from 'firebase/auth';
-import { getDatabase, onValue, ref } from 'firebase/database';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  doc,
+  getDocFromServer,
+  getFirestore,
+  onSnapshotsInSync,
+  Timestamp,
+} from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { FirebaseSetupIssue } from '../types/game';
 
@@ -9,6 +14,21 @@ function pickEnv(envValue: string | undefined, fallback?: string): string {
   const trimmed = envValue?.trim();
   if (trimmed) return trimmed;
   return fallback?.trim() || '';
+}
+
+export function resolveFirestoreDbId(
+  envDbId: string | undefined,
+  configDbId: string | undefined
+): string {
+  const cleanEnv = envDbId?.trim();
+  const cleanConfig = configDbId?.trim();
+  if (cleanEnv && cleanEnv !== '(default)') {
+    return cleanEnv;
+  }
+  if (cleanConfig) {
+    return cleanConfig;
+  }
+  return cleanEnv || '';
 }
 
 const viteEnv: Record<string, string | undefined> =
@@ -19,13 +39,7 @@ const resolvedProjectId = pickEnv(
   firebaseConfig.projectId
 );
 
-const resolvedDatabaseURL = pickEnv(
-  viteEnv.VITE_FIREBASE_DATABASE_URL,
-  (firebaseConfig as { databaseURL?: string }).databaseURL ||
-    `https://${resolvedProjectId}-default-rtdb.firebaseio.com`
-);
-
-const resolvedFirestoreDbId = pickEnv(
+const resolvedFirestoreDbId = resolveFirestoreDbId(
   viteEnv.VITE_FIREBASE_FIRESTORE_DATABASE_ID,
   firebaseConfig.firestoreDatabaseId
 );
@@ -43,7 +57,6 @@ const resolvedFirebaseConfig = {
     firebaseConfig.messagingSenderId
   ),
   appId: pickEnv(viteEnv.VITE_FIREBASE_APP_ID, firebaseConfig.appId),
-  databaseURL: resolvedDatabaseURL,
 };
 
 if (!resolvedFirebaseConfig.apiKey || !resolvedFirebaseConfig.projectId || !resolvedFirebaseConfig.appId) {
@@ -58,9 +71,8 @@ export const auth = getAuth(app);
 export const db = resolvedFirestoreDbId
   ? getFirestore(app, resolvedFirestoreDbId)
   : getFirestore(app);
-export const rtdb = getDatabase(app, resolvedDatabaseURL);
 export const firebaseProjectId = resolvedProjectId;
-export const rtdbDatabaseUrl = resolvedDatabaseURL;
+export const firestoreDatabaseId = resolvedFirestoreDbId || '(default)';
 
 export enum OperationType {
   CREATE = 'create',
@@ -128,6 +140,25 @@ if (typeof window !== 'undefined') {
   void testConnection();
 }
 
+export function timestampToMillis(value: unknown): number {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value;
+  }
+  if (value instanceof Timestamp) {
+    return value.toMillis();
+  }
+  if (value && typeof value === 'object') {
+    const maybeTs = value as { toMillis?: () => number; seconds?: number; nanoseconds?: number };
+    if (typeof maybeTs.toMillis === 'function') {
+      return maybeTs.toMillis();
+    }
+    if (typeof maybeTs.seconds === 'number') {
+      return Math.round(maybeTs.seconds * 1000 + (maybeTs.nanoseconds ?? 0) / 1e6);
+    }
+  }
+  return Date.now();
+}
+
 export function classifyFirebaseError(error: unknown): FirebaseSetupIssue | null {
   const raw = error instanceof Error ? `${error.name} ${error.message}` : String(error);
   const code = (error as { code?: string })?.code ?? '';
@@ -149,28 +180,30 @@ export function classifyFirebaseError(error: unknown): FirebaseSetupIssue | null
   }
 
   if (
+    code === 'permission-denied' ||
     code === 'PERMISSION_DENIED' ||
-    raw.toLowerCase().includes('permission_denied') ||
-    raw.toLowerCase().includes('permission denied')
+    raw.toLowerCase().includes('permission-denied') ||
+    raw.toLowerCase().includes('missing or insufficient permissions')
   ) {
     return {
       code: 'permission-denied',
-      title: 'Realtime Database Rules Need Attention',
+      title: 'Cloud Firestore Security Rules Need Attention',
       message:
-        'Firebase Realtime Database rejected this request. Apply the provided database.rules.json rules in your Firebase Console.',
+        'Cloud Firestore rejected this request. Ensure the hardened firestore.rules are deployed to your AI Studio Firestore database.',
     };
   }
 
   if (
-    raw.toLowerCase().includes('firebase fatal error') ||
-    raw.toLowerCase().includes('invalid firebase url') ||
-    raw.toLowerCase().includes('database does not exist')
+    code === 'not-found' ||
+    raw.toLowerCase().includes('database does not exist') ||
+    raw.toLowerCase().includes('cloud firestore api has not been used') ||
+    raw.toLowerCase().includes('the client is offline')
   ) {
     return {
-      code: 'rtdb-unavailable',
-      title: 'Realtime Database Not Provisioned',
+      code: 'firestore-unavailable',
+      title: 'Cloud Firestore Database Unavailable',
       message:
-        'Create a free-tier Firebase Realtime Database in the Firebase Console for this project before testing multiplayer rooms.',
+        `Could not reach Cloud Firestore database "${firestoreDatabaseId}" in project "${firebaseProjectId}". Verify your AI Studio Firebase setup and network connection.`,
     };
   }
 
@@ -197,36 +230,45 @@ export async function ensureAnonymousAuth(): Promise<User> {
   return credential.user;
 }
 
-let serverTimeOffsetMs = 0;
-
-if (typeof window !== 'undefined') {
-  onValue(
-    ref(rtdb, '.info/serverTimeOffset'),
-    (snap) => {
-      const val = snap.val();
-      if (typeof val === 'number' && Number.isFinite(val)) {
-        serverTimeOffsetMs = val;
-      }
-    },
-    () => {
-      // Ignore offset subscription error
-    }
-  );
-}
-
 export function getServerNow(): number {
-  return Date.now() + serverTimeOffsetMs;
+  return Date.now();
 }
 
-export function subscribeRtdbConnection(onStatusChange: (connected: boolean) => void): () => void {
-  const connectedRef = ref(rtdb, '.info/connected');
-  return onValue(
-    connectedRef,
-    (snapshot) => {
-      onStatusChange(snapshot.val() === true);
-    },
-    () => {
-      onStatusChange(false);
+export function subscribeNetworkConnection(
+  onStatusChange: (connected: boolean) => void
+): () => void {
+  if (typeof window === 'undefined') {
+    onStatusChange(true);
+    return () => undefined;
+  }
+
+  let online = navigator.onLine;
+  onStatusChange(online);
+
+  const handleOnline = () => {
+    online = true;
+    onStatusChange(true);
+  };
+  const handleOffline = () => {
+    online = false;
+    onStatusChange(false);
+  };
+
+  window.addEventListener('online', handleOnline);
+  window.addEventListener('offline', handleOffline);
+
+  const unsubSync = onSnapshotsInSync(db, () => {
+    if (navigator.onLine) {
+      online = true;
+      onStatusChange(true);
+    } else {
+      onStatusChange(online);
     }
-  );
+  });
+
+  return () => {
+    window.removeEventListener('online', handleOnline);
+    window.removeEventListener('offline', handleOffline);
+    unsubSync();
+  };
 }

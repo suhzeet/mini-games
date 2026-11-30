@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
-import { get, ref } from 'firebase/database';
 import { Loader2 } from 'lucide-react';
 import { CreateRoomPage } from './components/CreateRoomPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -11,10 +10,11 @@ import { HomePage } from './components/HomePage';
 import { JoinRoomPage } from './components/JoinRoomPage';
 import { MatchArenaPage } from './components/MatchArenaPage';
 import { WaitingRoomPage } from './components/WaitingRoomPage';
-import { auth, rtdb, subscribeRtdbConnection } from './lib/firebase';
+import { auth, subscribeNetworkConnection } from './lib/firebase';
 import {
   getRoomCodeFromLocation,
   getSavedRoomCode,
+  loadRoomSnapshot,
   saveActiveRoomCode,
   subscribeToRoom,
 } from './lib/roomService';
@@ -65,21 +65,21 @@ function GameHubApp() {
   const [prefilledRoomCode, setPrefilledRoomCode] = useState<string>(initialRoute.joinCode);
   const [currentUid, setCurrentUid] = useState<string | null>(null);
   const [authInitialized, setAuthInitialized] = useState(false);
-  const [rtdbConnected, setRtdbConnected] = useState(false);
+  const [syncConnected, setSyncConnected] = useState(true);
 
-  const [activeRoomCode, setActiveRoomCode] = useState<string | null>(() => getSavedRoomCode());
+  const [activeRoomCode, setActiveRoomCode] = useState<string | null>(null);
   const [roomData, setRoomData] = useState<RoomData | null>(null);
   const [restoringRoom, setRestoringRoom] = useState<boolean>(() => Boolean(getSavedRoomCode()));
   const [setupModalOpen, setSetupModalOpen] = useState(false);
 
-  // Track Firebase Auth state & RTDB connectivity
+  // Track Firebase Auth state & Firestore network connectivity
   useEffect(() => {
     const unsubAuth = onAuthStateChanged(auth, (user) => {
       setCurrentUid(user?.uid ?? null);
       setAuthInitialized(true);
     });
-    const unsubConn = subscribeRtdbConnection((connected) => {
-      setRtdbConnected(connected);
+    const unsubConn = subscribeNetworkConnection((connected) => {
+      setSyncConnected(connected);
     });
     return () => {
       unsubAuth();
@@ -123,31 +123,20 @@ function GameHubApp() {
     let cancelled = false;
     void (async () => {
       try {
-        const myPlayerSnap = await get(ref(rtdb, `rooms/${savedCode}/players/${currentUid}`));
+        const result = await loadRoomSnapshot(savedCode, currentUid);
         if (cancelled) return;
 
-        if (myPlayerSnap.exists()) {
-          const roomSnap = await get(ref(rtdb, `rooms/${savedCode}`));
-          if (cancelled) return;
-          if (!roomSnap.exists()) {
-            saveActiveRoomCode(null);
-            setActiveRoomCode(null);
-            setRestoringRoom(false);
-            return;
-          }
-          const data = roomSnap.val() as RoomData;
-          setActiveRoomCode(savedCode);
-          setRoomData(data);
-          setView(data.status === 'playing' ? 'playing' : 'waiting');
+        if (!result.exists) {
+          saveActiveRoomCode(null);
+          setActiveRoomCode(null);
           setRestoringRoom(false);
           return;
         }
 
-        const statusSnap = await get(ref(rtdb, `rooms/${savedCode}/status`));
-        if (cancelled) return;
-        if (!statusSnap.exists()) {
-          saveActiveRoomCode(null);
-          setActiveRoomCode(null);
+        if (result.isMember && result.room) {
+          setActiveRoomCode(savedCode);
+          setRoomData(result.room);
+          setView(result.room.status === 'playing' ? 'playing' : 'waiting');
           setRestoringRoom(false);
           return;
         }
@@ -170,9 +159,9 @@ function GameHubApp() {
     };
   }, [authInitialized, currentUid]);
 
-  // Real-time room subscription
+  // Real-time room subscription (only after restoration confirms membership)
   useEffect(() => {
-    if (!activeRoomCode || !currentUid) return;
+    if (restoringRoom || !activeRoomCode || !currentUid) return;
 
     const unsubscribe = subscribeToRoom({
       roomCode: activeRoomCode,
@@ -288,7 +277,7 @@ function GameHubApp() {
           <WaitingRoomPage
             room={roomData}
             currentUid={currentUid}
-            rtdbConnected={rtdbConnected}
+            syncConnected={syncConnected}
             onLeftRoom={handleLeftRoom}
           />
         ) : view === 'playing' && roomData && currentUid ? (
