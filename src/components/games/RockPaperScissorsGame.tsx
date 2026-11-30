@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   AlertCircle,
-  CheckCircle2,
+  Check,
   Clock,
   FileText,
   Hand,
@@ -31,22 +31,21 @@ interface RockPaperScissorsGameProps {
 const CHOICES: Array<{
   id: RpsChoice;
   label: string;
-  beats: string;
   Icon: typeof Hand;
 }> = [
-  { id: 'rock', label: 'Rock', beats: 'Crushes Scissors', Icon: Hand },
-  { id: 'paper', label: 'Paper', beats: 'Covers Rock', Icon: FileText },
-  { id: 'scissors', label: 'Scissors', beats: 'Cuts Paper', Icon: Scissors },
+  { id: 'rock', label: 'Rock', Icon: Hand },
+  { id: 'paper', label: 'Paper', Icon: FileText },
+  { id: 'scissors', label: 'Scissors', Icon: Scissors },
 ];
 
 function ChoiceVisual({ choice }: { choice: RpsChoice | 'timeout' }) {
   if (choice === 'timeout') {
     return (
-      <div className="flex flex-col items-center gap-2 text-rose-300">
-        <div className="w-16 h-16 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center">
-          <Clock className="w-8 h-8" />
+      <div className="flex flex-col items-center gap-2 text-rose-600">
+        <div className="w-16 h-16 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center">
+          <Clock className="w-7 h-7" />
         </div>
-        <span className="font-display font-bold text-base">Timed Out</span>
+        <span className="font-display font-bold text-sm">Timed Out</span>
       </div>
     );
   }
@@ -54,11 +53,11 @@ function ChoiceVisual({ choice }: { choice: RpsChoice | 'timeout' }) {
   const item = CHOICES.find((c) => c.id === choice)!;
   const Icon = item.Icon;
   return (
-    <div className="flex flex-col items-center gap-2 text-cyan-200">
-      <div className="w-16 h-16 rounded-2xl bg-indigo-500/20 border border-cyan-400/40 flex items-center justify-center">
-        <Icon className="w-8 h-8 text-cyan-300" />
+    <div className="flex flex-col items-center gap-2">
+      <div className="w-16 h-16 rounded-2xl bg-[#EEF2FF] border border-[#6366F1]/40 flex items-center justify-center">
+        <Icon className="w-7 h-7 text-[#6366F1]" />
       </div>
-      <span className="font-display font-bold text-base text-white">{item.label}</span>
+      <span className="font-display font-bold text-sm text-[#171717]">{item.label}</span>
     </div>
   );
 }
@@ -180,9 +179,9 @@ export function RockPaperScissorsGame({
   const progressPct = Math.min(100, Math.max(0, (secondsLeft / RPS_ROUND_SECONDS) * 100));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Player Scoreboard */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-3">
         {[
           { player: p1, uid: rps.p1Uid, stats: p1Stats },
           { player: p2, uid: rps.p2Uid, stats: p2Stats },
@@ -192,33 +191,31 @@ export function RockPaperScissorsGame({
           return (
             <div
               key={uid}
-              className={`p-4 rounded-xl border ${
-                isMe ? 'bg-indigo-500/10 border-indigo-400/40' : 'bg-[#0B1020] border-slate-800'
+              className={`p-3.5 rounded-xl border ${
+                isMe ? 'bg-[#EEF2FF]/60 border-[#6366F1]/40' : 'bg-[#F8FAFC] border-[#E5E7EB]'
               }`}
             >
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-semibold text-white truncate">
-                      {player?.name || 'Player left'}
+                  <div className="flex items-center gap-1">
+                    <span className="font-semibold text-sm text-[#171717] truncate">
+                      {player?.name || 'Left'}
                     </span>
-                    {isMe && <span className="text-xs text-cyan-300">(You)</span>}
+                    {isMe && <span className="text-xs text-[#6366F1] shrink-0">(You)</span>}
                   </div>
-                  <p className="text-xs font-mono text-slate-400 tabular-nums mt-0.5">
+                  <p className="text-xs font-mono text-[#737373] tabular-nums mt-0.5">
                     {stats.wins}W · {stats.losses}L · {stats.draws}D
                   </p>
                 </div>
 
                 <span className="text-xs font-medium shrink-0">
-                  {isFinished ? (
-                    <span className="text-slate-300">Round Complete</span>
-                  ) : committed ? (
-                    <span className="inline-flex items-center gap-1 text-emerald-300">
+                  {isFinished ? null : committed ? (
+                    <span className="inline-flex items-center gap-1 text-emerald-700">
                       <Lock className="w-3.5 h-3.5" />
-                      Locked In
+                      Ready
                     </span>
                   ) : (
-                    <span className="text-amber-300">Choosing...</span>
+                    <span className="text-[#737373]">Picking</span>
                   )}
                 </span>
               </div>
@@ -227,51 +224,46 @@ export function RockPaperScissorsGame({
         })}
       </div>
 
-      {/* Countdown Bar (Active Choosing Phase) */}
+      {/* Compact Timer Bar */}
       {!isFinished && (
-        <div className="p-4 rounded-xl bg-[#0B1020] border border-slate-800 space-y-2.5">
+        <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-2">
           <div className="flex items-center justify-between text-xs sm:text-sm">
-            <span className="font-medium text-slate-300">
-              Round {round} · Secret Selection Timer
-            </span>
+            <span className="font-medium text-[#737373]">Round {round}</span>
             <span
               className={`font-mono font-bold tabular-nums inline-flex items-center gap-1.5 ${
-                secondsLeft <= 5 ? 'text-rose-300' : 'text-cyan-300'
+                secondsLeft <= 5 ? 'text-rose-600' : 'text-[#6366F1]'
               }`}
             >
               <Clock className="w-4 h-4" />
               {secondsLeft}s
             </span>
           </div>
-          <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+          <div className="h-1.5 rounded-full bg-[#E5E7EB] overflow-hidden">
             <div
               className={`h-full transition-all duration-200 ${
-                secondsLeft <= 5 ? 'bg-rose-400' : 'bg-gradient-to-r from-indigo-500 to-cyan-400'
+                secondsLeft <= 5 ? 'bg-rose-500' : 'bg-[#6366F1]'
               }`}
               style={{ width: `${progressPct}%` }}
             />
           </div>
-          <p className="text-xs text-slate-400">
-            Choices are cryptographically sealed until both players lock in or the timer reaches zero.
-          </p>
         </div>
       )}
 
       {errorMsg && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-sm flex items-center gap-2.5"
+          className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center gap-2"
         >
-          <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {/* Selection Cards OR Simultaneous Reveal */}
       {!isFinished ? (
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {CHOICES.map(({ id, label, beats, Icon }) => {
+        <div className="space-y-4">
+          <div className="grid grid-cols-3 gap-3 sm:gap-4">
+            {CHOICES.map(({ id, label, Icon }) => {
               const isSelected = myLockedChoice === id;
               const disabled = Boolean(myCommit) || submitting || secondsLeft === 0;
 
@@ -281,30 +273,29 @@ export function RockPaperScissorsGame({
                   type="button"
                   disabled={disabled}
                   onClick={() => handleSelectChoice(id)}
-                  className={`p-6 rounded-2xl border text-center flex flex-col items-center gap-3 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                  className={`p-4 sm:p-6 rounded-2xl border text-center flex flex-col items-center gap-3 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6366F1] ${
                     isSelected
-                      ? 'bg-indigo-500/20 border-cyan-400 shadow-lg shadow-cyan-500/10'
+                      ? 'bg-[#EEF2FF] border-[#6366F1] ring-2 ring-[#6366F1]/20'
                       : disabled
-                        ? 'bg-[#0B1020] border-slate-800/70 opacity-50 cursor-not-allowed'
-                        : 'bg-[#0B1020] border-slate-800 hover:border-cyan-400/60 hover:bg-[#131C33] cursor-pointer active:scale-[0.98]'
+                        ? 'bg-[#F8FAFC] border-[#E5E7EB] opacity-50 cursor-not-allowed'
+                        : 'bg-white border-[#E5E7EB] hover:border-[#6366F1]/60 hover:bg-[#F8FAFC] cursor-pointer active:scale-[0.98]'
                   }`}
                 >
                   <div
-                    className={`w-14 h-14 rounded-2xl flex items-center justify-center ${
+                    className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center ${
                       isSelected
-                        ? 'bg-cyan-500/25 text-cyan-300 border border-cyan-400/40'
-                        : 'bg-[#141D35] text-slate-200 border border-slate-700'
+                        ? 'bg-[#6366F1] text-white'
+                        : 'bg-[#F8FAFC] text-[#171717] border border-[#E5E7EB]'
                     }`}
                   >
-                    <Icon className="w-7 h-7" />
+                    <Icon className="w-6 h-6 sm:w-7 sm:h-7" />
                   </div>
-                  <div>
-                    <p className="font-display text-lg font-bold text-white">{label}</p>
-                    <p className="text-xs text-slate-400 mt-0.5">{beats}</p>
-                  </div>
+                  <span className="font-display text-sm sm:text-base font-bold text-[#171717]">
+                    {label}
+                  </span>
                   {isSelected && (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-300">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#6366F1]">
+                      <Check className="w-3.5 h-3.5" />
                       Locked
                     </span>
                   )}
@@ -313,67 +304,59 @@ export function RockPaperScissorsGame({
             })}
           </div>
 
-          <div className="p-4 rounded-xl bg-[#0B1020] border border-slate-800 text-center">
-            {myCommit ? (
-              <p className="text-sm text-slate-200">
-                Your choice is locked{myLockedChoice ? ` (${myLockedChoice.toUpperCase()})` : ''}.{' '}
-                {opponentCommit
-                  ? 'Revealing both choices now...'
-                  : `Waiting for ${
-                      (currentUid === rps.p1Uid ? p2?.name : p1?.name) || 'opponent'
-                    } to submit...`}
-              </p>
-            ) : (
-              <p className="text-sm text-slate-400">
-                Choose Rock, Paper, or Scissors before the timer expires. Selections cannot be changed once submitted.
-              </p>
-            )}
-          </div>
+          <p className="text-center text-xs sm:text-sm text-[#737373]">
+            {myCommit
+              ? opponentCommit
+                ? 'Revealing choices...'
+                : `Waiting for ${
+                    (currentUid === rps.p1Uid ? p2?.name : p1?.name) || 'opponent'
+                  } to pick...`
+              : 'Pick Rock, Paper, or Scissors before the timer ends.'}
+          </p>
         </div>
       ) : (
-        /* Simultaneous Reveal & Round Outcome */
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-center p-6 rounded-2xl bg-[#0B1020] border border-slate-800">
-            <div className="flex flex-col items-center gap-3">
-              <p className="text-xs font-semibold text-slate-400">
+        <div className="space-y-4">
+          <div className="grid grid-cols-3 gap-4 items-center p-5 sm:p-6 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB]">
+            <div className="flex flex-col items-center gap-2.5">
+              <p className="text-xs font-medium text-[#737373] truncate max-w-full">
                 {p1?.name || 'Player 1'} {rps.p1Uid === currentUid ? '(You)' : ''}
               </p>
               <ChoiceVisual choice={rps.outcome!.p1Choice} />
             </div>
 
-            <div className="text-center py-2">
-              <span className="font-mono text-xs font-bold tracking-widest text-slate-500">
+            <div className="text-center">
+              <span className="font-mono text-xs font-bold tracking-widest text-[#737373]">
                 VS
               </span>
             </div>
 
-            <div className="flex flex-col items-center gap-3">
-              <p className="text-xs font-semibold text-slate-400">
+            <div className="flex flex-col items-center gap-2.5">
+              <p className="text-xs font-medium text-[#737373] truncate max-w-full">
                 {p2?.name || 'Player 2'} {rps.p2Uid === currentUid ? '(You)' : ''}
               </p>
               <ChoiceVisual choice={rps.outcome!.p2Choice} />
             </div>
           </div>
 
-          <div className="p-5 rounded-xl bg-indigo-500/15 border border-indigo-400/40 flex flex-wrap items-center justify-between gap-4">
+          <div className="p-4 rounded-xl bg-[#EEF2FF] border border-[#6366F1]/40 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-300 flex items-center justify-center shrink-0">
-                <Trophy className="w-5 h-5" />
+              <div className="w-9 h-9 rounded-xl bg-white border border-[#E5E7EB] text-[#6366F1] flex items-center justify-center shrink-0">
+                <Trophy className="w-4.5 h-4.5" />
               </div>
               <div>
-                <p className="font-display text-lg font-bold text-white">
+                <p className="font-display text-base sm:text-lg font-bold text-[#171717]">
                   {rps.outcome!.winnerUid === null
                     ? rps.outcome!.resultType === 'double_timeout'
                       ? 'Round Expired — Draw'
                       : "It's a Draw!"
                     : rps.outcome!.winnerUid === currentUid
-                      ? 'You Win This Round!'
+                      ? 'You Win!'
                       : `${
                           (rps.outcome!.winnerUid === rps.p1Uid ? p1?.name : p2?.name) ||
                           'Opponent'
-                        } Wins This Round!`}
+                        } Wins!`}
                 </p>
-                <p className="text-xs text-slate-300">{rps.outcome!.reason}</p>
+                <p className="text-xs text-[#737373]">{rps.outcome!.reason}</p>
               </div>
             </div>
 
@@ -381,14 +364,14 @@ export function RockPaperScissorsGame({
               type="button"
               onClick={handlePlayAgain}
               disabled={rematchBusy || players.length < 2}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 disabled:opacity-50 text-white text-sm font-semibold transition-all cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-50 text-white text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               {rematchBusy ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
                 <RotateCcw className="w-4 h-4" />
               )}
-              Play Again
+              Rematch
             </button>
           </div>
         </div>

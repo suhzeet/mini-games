@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { AlertCircle, ArrowLeft, Loader2, Plus, Settings2, Users } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Loader2, Settings2 } from 'lucide-react';
 import { GAMES_CATALOG } from '../data/games';
 import { classifyFirebaseError } from '../lib/firebase';
 import { createRoom, getSavedPlayerName, RoomActionError, validateDisplayName } from '../lib/roomService';
 import { FirebaseSetupIssue, GameId, RoomData } from '../types/game';
+import { GameArtwork } from './GameArtwork';
 
 interface CreateRoomPageProps {
   initialGameId?: GameId;
@@ -75,34 +76,29 @@ export function CreateRoomPage({
   };
 
   return (
-    <div className="max-w-2xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+    <div className="max-w-xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-2 text-sm font-medium text-slate-400 hover:text-white transition-colors mb-6 cursor-pointer"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-[#737373] hover:text-[#171717] transition-colors mb-6 cursor-pointer"
       >
         <ArrowLeft className="w-4 h-4" />
-        Back to Home
+        Back
       </button>
 
-      <div className="rounded-2xl bg-[#111829] border border-slate-800 p-6 sm:p-8 shadow-xl">
-        <div className="mb-7">
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            Create Private Room
-          </h1>
-          <p className="text-sm text-slate-400 mt-1.5">
-            Generate a unique 6-character code and invite up to 4 friends into your lobby.
-          </p>
-        </div>
+      <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6 sm:p-8 shadow-xs">
+        <h1 className="font-display text-2xl font-bold text-[#171717] tracking-tight mb-6">
+          Create a Room
+        </h1>
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Display Name */}
+          {/* Player Name */}
           <div>
             <label
               htmlFor="host-display-name"
-              className="block text-sm font-medium text-slate-200 mb-2"
+              className="block text-sm font-medium text-[#171717] mb-2"
             >
-              Your Display Name
+              Your Name
             </label>
             <input
               id="host-display-name"
@@ -113,65 +109,17 @@ export function CreateRoomPage({
               maxLength={20}
               required
               disabled={submitting}
-              className="w-full px-4 py-3 rounded-xl bg-[#0B1020] border border-slate-700 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-400/20 text-white placeholder:text-slate-500 text-sm sm:text-base transition-colors"
+              className="w-full px-4 py-3 rounded-xl bg-white border border-[#E5E7EB] focus:border-[#6366F1] focus:outline-none focus:ring-2 focus:ring-[#6366F1]/15 text-[#171717] placeholder:text-[#737373]/60 text-sm sm:text-base transition-colors"
             />
-            <p className="text-xs text-slate-500 mt-1.5">
-              2 to 20 characters. Visible to everyone in your room.
-            </p>
-          </div>
-
-          {/* Max Players (2–4) */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-medium text-slate-200 flex items-center gap-2">
-                <Users className="w-4 h-4 text-cyan-400" />
-                Maximum Players
-              </span>
-              <span className="font-mono text-xs text-slate-400 tabular-nums">
-                {maxPlayers} slots
-              </span>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 p-1.5 rounded-xl bg-[#0B1020] border border-slate-800">
-              {[2, 3, 4].map((count) => {
-                const active = maxPlayers === count;
-                const lockedForTwoPlayer = gameType !== 'quiz-battle' && count > 2;
-                return (
-                  <button
-                    key={count}
-                    type="button"
-                    disabled={submitting || lockedForTwoPlayer}
-                    onClick={() => setMaxPlayers(count)}
-                    className={`py-2.5 px-3 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer tabular-nums disabled:opacity-40 disabled:cursor-not-allowed ${
-                      active
-                        ? 'bg-indigo-500 text-white shadow-sm'
-                        : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
-                    }`}
-                  >
-                    {count} Players
-                  </button>
-                );
-              })}
-            </div>
-            {gameType !== 'quiz-battle' && (
-              <p className="text-xs text-slate-500 mt-1.5">
-                Selected game is 2 players. Choose Quiz Battle below for 3–4 player rooms.
-              </p>
-            )}
           </div>
 
           {/* Game Selection */}
           <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-sm font-medium text-slate-200">
-                Room Game Mode
-              </span>
-              <span className="text-xs text-slate-400">
-                Can be changed in waiting room
-              </span>
-            </div>
+            <span className="block text-sm font-medium text-[#171717] mb-2.5">
+              Select Game
+            </span>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3">
               {GAMES_CATALOG.map((game) => {
                 const selected = gameType === game.id;
                 return (
@@ -180,53 +128,75 @@ export function CreateRoomPage({
                     type="button"
                     disabled={submitting}
                     onClick={() => handleSelectGame(game.id)}
-                    className={`text-left p-3.5 rounded-xl border transition-all duration-150 cursor-pointer ${
+                    className={`p-3.5 rounded-xl border text-left flex items-center gap-3 transition-all duration-150 cursor-pointer ${
                       selected
-                        ? 'bg-indigo-500/15 border-cyan-400 text-white'
-                        : 'bg-[#0B1020] border-slate-800 hover:border-slate-600 text-slate-300'
+                        ? 'bg-[#EEF2FF] border-[#6366F1] text-[#171717]'
+                        : 'bg-white border-[#E5E7EB] hover:border-[#6366F1]/40 text-[#171717]'
                     }`}
                   >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-display text-sm font-bold text-white">
-                        {game.title}
-                      </span>
-                      <span className="text-[11px] font-medium text-emerald-300 shrink-0">
-                        Playable
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-400 mt-1 tabular-nums">
-                      {game.playerLabel} · {game.category}
-                    </p>
+                    <GameArtwork gameId={game.id} className="w-9 h-9 shrink-0" />
+                    <span className="font-display text-sm font-semibold leading-tight">
+                      {game.title}
+                    </span>
                   </button>
                 );
               })}
             </div>
           </div>
 
+          {/* Player Limit */}
+          {gameType === 'quiz-battle' && (
+            <div>
+              <span className="block text-sm font-medium text-[#171717] mb-2">
+                Max Players
+              </span>
+              <div className="grid grid-cols-3 gap-2 p-1 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB]">
+                {[2, 3, 4].map((count) => {
+                  const active = maxPlayers === count;
+                  return (
+                    <button
+                      key={count}
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => setMaxPlayers(count)}
+                      className={`py-2 px-3 rounded-lg text-sm font-medium transition-colors whitespace-nowrap cursor-pointer tabular-nums ${
+                        active
+                          ? 'bg-white text-[#171717] shadow-xs border border-[#E5E7EB]'
+                          : 'text-[#737373] hover:text-[#171717]'
+                      }`}
+                    >
+                      {count} Players
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Error Feedback */}
           {errorMsg && (
             <div
               role="alert"
-              className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-sm space-y-2"
+              className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm space-y-2"
             >
               <div className="flex items-start gap-2.5">
-                <AlertCircle className="w-4.5 h-4.5 text-rose-400 shrink-0 mt-0.5" />
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                 <div>
                   {setupIssue && (
-                    <p className="font-semibold text-white mb-0.5">{setupIssue.title}</p>
+                    <p className="font-semibold text-rose-900 mb-0.5">{setupIssue.title}</p>
                   )}
-                  <p className="text-rose-200/90 leading-relaxed">{errorMsg}</p>
+                  <p className="leading-relaxed">{errorMsg}</p>
                 </div>
               </div>
               {setupIssue && (
-                <div className="pl-7">
+                <div className="pl-6">
                   <button
                     type="button"
                     onClick={onOpenSetupGuide}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-300 hover:text-cyan-200 underline underline-offset-2 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6366F1] hover:text-[#4F46E5] underline underline-offset-2 cursor-pointer"
                   >
                     <Settings2 className="w-3.5 h-3.5" />
-                    Open Firebase Setup Instructions
+                    Open Firebase Setup
                   </button>
                 </div>
               )}
@@ -236,18 +206,15 @@ export function CreateRoomPage({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 disabled:opacity-60 text-white font-semibold text-base transition-all duration-150 cursor-pointer whitespace-nowrap"
+            className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-60 text-white font-semibold text-sm sm:text-base transition-colors duration-150 cursor-pointer whitespace-nowrap"
           >
             {submitting ? (
               <>
-                <Loader2 className="w-4.5 h-4.5 animate-spin" />
-                Creating Private Room...
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Creating Room...
               </>
             ) : (
-              <>
-                <Plus className="w-4.5 h-4.5" />
-                Create Room & Generate Code
-              </>
+              'Create Room'
             )}
           </button>
         </form>

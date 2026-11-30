@@ -13,6 +13,7 @@ import { WaitingRoomPage } from './components/WaitingRoomPage';
 import { auth, subscribeNetworkConnection } from './lib/firebase';
 import {
   getRoomCodeFromLocation,
+  getSavedPlayerName,
   getSavedRoomCode,
   loadRoomSnapshot,
   saveActiveRoomCode,
@@ -58,7 +59,7 @@ function syncUrlForView(view: AppView, roomCode: string | null) {
   }
 }
 
-function GameHubApp() {
+function PlayWithSuzApp() {
   const initialRoute = resolveInitialRoute();
   const [view, setView] = useState<AppView>(initialRoute.view);
   const [preselectedGame, setPreselectedGame] = useState<GameId>('tic-tac-toe');
@@ -71,6 +72,9 @@ function GameHubApp() {
   const [roomData, setRoomData] = useState<RoomData | null>(null);
   const [restoringRoom, setRestoringRoom] = useState<boolean>(() => Boolean(getSavedRoomCode()));
   const [setupModalOpen, setSetupModalOpen] = useState(false);
+
+  const currentPlayerName =
+    (currentUid && roomData?.players?.[currentUid]?.name) || getSavedPlayerName();
 
   // Track Firebase Auth state & Firestore network connectivity
   useEffect(() => {
@@ -241,18 +245,19 @@ function GameHubApp() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#080D1A] text-slate-100">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#171717]">
       <Header
         currentView={view}
         activeRoomCode={activeRoomCode}
+        playerName={currentPlayerName}
         onNavigate={handleNavigate}
       />
 
       <main className="flex-1">
         {restoringRoom ? (
-          <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-slate-400">
-            <Loader2 className="w-7 h-7 animate-spin text-cyan-400" />
-            <p className="text-sm">Reconnecting to room session...</p>
+          <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-[#737373]">
+            <Loader2 className="w-6 h-6 animate-spin text-[#6366F1]" />
+            <p className="text-sm">Reconnecting to PlayWithSuz room...</p>
           </div>
         ) : view === 'home' ? (
           <HomePage
@@ -310,7 +315,7 @@ function GameHubApp() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <GameHubApp />
+      <PlayWithSuzApp />
     </ErrorBoundary>
   );
 }

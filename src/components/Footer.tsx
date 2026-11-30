@@ -7,43 +7,46 @@ interface FooterProps {
 
 export function Footer({ onNavigate, onOpenSetupGuide }: FooterProps) {
   return (
-    <footer className="border-t border-slate-800/80 bg-[#070B16] mt-auto">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-        <div>
-          <p className="font-display text-base font-bold text-white">Friends Game Hub</p>
-          <p className="text-xs text-slate-400 mt-1">
-            Private multiplayer rooms for 2 to 4 players · Built with React and Firebase
-          </p>
+    <footer className="border-t border-[#E5E7EB] bg-white mt-auto">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5 text-sm">
+          <span className="font-display font-bold text-[#171717]">
+            PlayWith<span className="text-[#6366F1]">Suz</span>
+          </span>
+          <span aria-hidden="true" className="text-[#E5E7EB]">
+            ·
+          </span>
+          <span className="text-xs text-[#737373]">playwithsuz.netlify.app</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-6 text-xs sm:text-sm text-slate-400">
+        <div className="flex flex-wrap items-center gap-5 text-xs sm:text-sm text-[#737373]">
           <button
             type="button"
-            onClick={() => onNavigate('home')}
-            className="hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+            onClick={() => onNavigate('home', 'games')}
+            className="hover:text-[#171717] transition-colors whitespace-nowrap cursor-pointer"
           >
-            Home
+            Games
           </button>
           <button
             type="button"
             onClick={() => onNavigate('create')}
-            className="hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+            className="hover:text-[#171717] transition-colors whitespace-nowrap cursor-pointer"
           >
             Create Room
           </button>
           <button
             type="button"
             onClick={() => onNavigate('join')}
-            className="hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+            className="hover:text-[#171717] transition-colors whitespace-nowrap cursor-pointer"
           >
             Join Room
           </button>
           <button
             type="button"
             onClick={onOpenSetupGuide}
-            className="text-cyan-400 hover:text-cyan-300 transition-colors whitespace-nowrap cursor-pointer"
+            className="hover:text-[#6366F1] transition-colors whitespace-nowrap cursor-pointer"
           >
-            Firebase Setup Guide
+            Firebase Setup
           </button>
         </div>
       </div>

@@ -5,7 +5,6 @@ import {
   Crown,
   Loader2,
   LogOut,
-  Users,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -69,42 +68,42 @@ export function MatchArenaPage({ room, currentUid, onLeftRoom }: MatchArenaPageP
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
-      {/* Match Top Bar */}
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-6">
+      {/* Compact Game Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium text-cyan-300">
-            Room <span className="font-mono tabular-nums">{room.code}</span> · {game.category}
-          </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-bold text-white mt-0.5">
+        <div className="flex items-baseline gap-3 flex-wrap">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#171717] tracking-tight">
             {game.title}
           </h1>
+          <span className="font-mono text-xs font-semibold text-[#737373] tabular-nums">
+            Room {room.code}
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           {isHost && (
             <button
               type="button"
               disabled={busy !== null}
               onClick={handleReturnToLobby}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-100 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] hover:border-[#6366F1]/50 text-[#171717] text-xs sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60"
             >
               {busy === 'back' ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
                 <ArrowLeft className="w-4 h-4" />
               )}
-              Back to Waiting Room
+              Return to Room
             </button>
           )}
           <button
             type="button"
             disabled={busy !== null}
             onClick={() => setConfirmLeaveOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-200 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-rose-50 border border-[#E5E7EB] hover:border-rose-200 text-[#737373] hover:text-rose-700 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60"
           >
             <LogOut className="w-4 h-4" />
-            Leave Match
+            Leave
           </button>
         </div>
       </div>
@@ -113,16 +112,14 @@ export function MatchArenaPage({ room, currentUid, onLeftRoom }: MatchArenaPageP
       {!enoughPlayers && (
         <div
           role="status"
-          className="p-4 rounded-xl bg-amber-500/10 border border-amber-400/40 text-amber-100 flex flex-wrap items-center justify-between gap-4"
+          className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex flex-wrap items-center justify-between gap-4"
         >
           <div className="flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-semibold text-white">
-                Another player left the room
-              </p>
-              <p className="text-xs text-amber-100/80 mt-0.5">
-                At least 2 players are needed to continue. Return to the Waiting Room to invite a friend or switch games.
+              <p className="text-sm font-semibold">Another player left the room</p>
+              <p className="text-xs text-amber-800/80 mt-0.5">
+                At least 2 players are needed to continue.
               </p>
             </div>
           </div>
@@ -131,61 +128,60 @@ export function MatchArenaPage({ room, currentUid, onLeftRoom }: MatchArenaPageP
               type="button"
               onClick={handleReturnToLobby}
               disabled={busy !== null}
-              className="px-4 py-2 rounded-xl bg-amber-400 text-slate-950 text-xs sm:text-sm font-semibold hover:bg-amber-300 transition-colors whitespace-nowrap cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
             >
-              Return to Waiting Room
+              Return to Room
             </button>
           )}
         </div>
       )}
 
-      {/* Main Game Arena + Live Roster Sidebar */}
+      {/* Main Game Arena + Slim Players Roster */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-8 rounded-2xl bg-[#111829] border border-slate-800 p-3.5 sm:p-7">
+        <section className="lg:col-span-8 rounded-2xl bg-white border border-[#E5E7EB] p-4 sm:p-7 shadow-xs">
           {renderActiveGame()}
         </section>
 
-        <aside className="lg:col-span-4 rounded-2xl bg-[#111829] border border-slate-800 p-5 space-y-4">
+        <aside className="lg:col-span-4 rounded-2xl bg-white border border-[#E5E7EB] p-5 space-y-3 shadow-xs">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-bold text-white">Match Players</h2>
-            <Users className="w-4.5 h-4.5 text-cyan-400" />
+            <h2 className="font-display text-base font-bold text-[#171717]">Players</h2>
+            <span className="font-mono text-xs text-[#737373] tabular-nums">
+              {players.length} in room
+            </span>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {players.map((p) => (
               <div
                 key={p.uid}
                 className={`p-3 rounded-xl border flex items-center justify-between gap-3 ${
                   p.uid === currentUid
-                    ? 'bg-indigo-500/10 border-indigo-400/40'
-                    : 'bg-[#0B1020] border-slate-800'
+                    ? 'bg-[#EEF2FF]/60 border-[#6366F1]/40'
+                    : 'bg-[#F8FAFC] border-[#E5E7EB]'
                 }`}
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-semibold text-white truncate">
+                    <span className="text-sm font-semibold text-[#171717] truncate">
                       {p.name}
                     </span>
                     {p.uid === currentUid && (
-                      <span className="text-xs text-cyan-300">(You)</span>
+                      <span className="text-xs font-medium text-[#6366F1]">(You)</span>
                     )}
                     {p.uid === room.hostId && (
-                      <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      <Crown className="w-3.5 h-3.5 text-[#6366F1] shrink-0" />
                     )}
                   </div>
-                  <p className="text-xs text-slate-400 tabular-nums mt-0.5">
-                    Seat 0{p.seatIndex + 1}
-                  </p>
                 </div>
 
-                <span className="text-xs font-medium shrink-0 inline-flex items-center gap-1">
+                <span className="text-xs font-medium shrink-0">
                   {p.connected ? (
-                    <span className="inline-flex items-center gap-1 text-emerald-300">
+                    <span className="inline-flex items-center gap-1 text-emerald-700">
                       <Wifi className="w-3.5 h-3.5" />
                       Online
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-amber-300">
+                    <span className="inline-flex items-center gap-1 text-amber-700">
                       <WifiOff className="w-3.5 h-3.5" />
                       Offline
                     </span>
@@ -203,30 +199,30 @@ export function MatchArenaPage({ room, currentUid, onLeftRoom }: MatchArenaPageP
           role="dialog"
           aria-modal="true"
           aria-labelledby="leave-match-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs"
         >
-          <div className="max-w-sm w-full rounded-2xl bg-[#111829] border border-slate-800 p-6 shadow-2xl space-y-4">
-            <h2 id="leave-match-title" className="font-display text-lg font-bold text-white">
-              Leave Active Match?
+          <div className="max-w-sm w-full rounded-2xl bg-white border border-[#E5E7EB] p-6 shadow-xl space-y-4">
+            <h2 id="leave-match-title" className="font-display text-lg font-bold text-[#171717]">
+              Leave Room?
             </h2>
-            <p className="text-sm text-slate-300 leading-relaxed">
+            <p className="text-sm text-[#737373] leading-relaxed">
               Leaving will disconnect you from room{' '}
-              <span className="font-mono text-cyan-300">{room.code}</span> and notify the other players.
+              <span className="font-mono font-semibold text-[#171717]">{room.code}</span>.
             </p>
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 disabled={busy === 'leave'}
                 onClick={() => setConfirmLeaveOpen(false)}
-                className="px-4 py-2 rounded-xl bg-[#0B1020] hover:bg-slate-800 border border-slate-700 text-slate-200 text-sm font-semibold transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-white hover:bg-[#F8FAFC] border border-[#E5E7EB] text-[#171717] text-sm font-medium transition-colors cursor-pointer"
               >
-                Stay in Match
+                Cancel
               </button>
               <button
                 type="button"
                 disabled={busy === 'leave'}
                 onClick={handleLeave}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-sm font-semibold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition-colors cursor-pointer"
               >
                 {busy === 'leave' && <Loader2 className="w-4 h-4 animate-spin" />}
                 Leave Room

@@ -4,12 +4,10 @@ import {
   Check,
   Copy,
   Crown,
-  Gamepad2,
   Link2,
   Loader2,
   LogOut,
   Play,
-  Users,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -22,6 +20,7 @@ import {
   updateRoomMaxPlayers,
 } from '../lib/roomService';
 import { GameId, PlayerInfo, RoomData } from '../types/game';
+import { GameArtwork } from './GameArtwork';
 
 interface WaitingRoomPageProps {
   room: RoomData;
@@ -46,7 +45,6 @@ export function WaitingRoomPage({
     (a, b) => a.seatIndex - b.seatIndex
   );
   const joinedCount = players.length;
-  const onlineCount = players.filter((p) => p.connected).length;
   const selectedGame = getGameById(room.gameType);
   const playerCountCompatible =
     joinedCount >= selectedGame.minPlayers && joinedCount <= selectedGame.maxPlayers;
@@ -127,49 +125,47 @@ export function WaitingRoomPage({
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">
-      {/* Room Header Card */}
-      <section className="rounded-2xl bg-[#111829] border border-slate-800 p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-3 text-xs font-medium">
-            <span className="text-cyan-300">Waiting Room</span>
-            <span aria-hidden="true" className="text-slate-600">·</span>
-            <span className="inline-flex items-center gap-1.5 text-slate-300">
-              {syncConnected ? (
-                <>
-                  <Wifi className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Live Sync Connected</span>
-                </>
-              ) : (
-                <>
-                  <WifiOff className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Reconnecting...</span>
-                </>
-              )}
-            </span>
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">
+      {/* Room Code Header */}
+      <section className="rounded-2xl bg-white border border-[#E5E7EB] p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-xs">
+        <div className="space-y-3">
+          <div className="flex items-center gap-2.5 text-xs font-medium text-[#737373]">
+            <span>Waiting Room</span>
+            <span aria-hidden="true">·</span>
+            {syncConnected ? (
+              <span className="inline-flex items-center gap-1 text-emerald-700">
+                <Wifi className="w-3.5 h-3.5" />
+                Connected
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-amber-700">
+                <WifiOff className="w-3.5 h-3.5" />
+                Reconnecting...
+              </span>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
             <div>
-              <p className="text-xs text-slate-400 mb-1">Room Code</p>
+              <p className="text-xs text-[#737373] mb-0.5">Room Code</p>
               <p
                 aria-label={`Room code ${room.code}`}
-                className="font-mono text-3xl sm:text-4xl font-bold tracking-[0.22em] text-white tabular-nums"
+                className="font-mono text-3xl sm:text-4xl font-bold tracking-[0.2em] text-[#171717] tabular-nums"
               >
                 {room.code}
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 pt-2 sm:pt-4">
+            <div className="flex flex-wrap items-center gap-2 pt-2">
               <button
                 type="button"
                 onClick={handleCopyCode}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/30 text-indigo-200 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EEF2FF] hover:bg-[#E0E7FF] text-[#4F46E5] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
               >
                 {copiedCode ? (
                   <>
-                    <Check className="w-4 h-4 text-emerald-400" />
-                    Copied Code
+                    <Check className="w-4 h-4 text-emerald-600" />
+                    Copied
                   </>
                 ) : (
                   <>
@@ -182,16 +178,16 @@ export function WaitingRoomPage({
               <button
                 type="button"
                 onClick={handleCopyInviteLink}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0B1020] hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F8FAFC] hover:bg-[#F1F5F9] border border-[#E5E7EB] text-[#171717] text-xs sm:text-sm font-medium transition-colors whitespace-nowrap cursor-pointer"
               >
                 {copiedLink ? (
                   <>
-                    <Check className="w-4 h-4 text-emerald-400" />
+                    <Check className="w-4 h-4 text-emerald-600" />
                     Link Copied
                   </>
                 ) : (
                   <>
-                    <Link2 className="w-4 h-4 text-cyan-400" />
+                    <Link2 className="w-4 h-4 text-[#737373]" />
                     Copy Invite Link
                   </>
                 )}
@@ -200,10 +196,10 @@ export function WaitingRoomPage({
           </div>
         </div>
 
-        <div className="flex items-center justify-between lg:justify-end gap-4 pt-4 lg:pt-0 border-t lg:border-t-0 border-slate-800">
-          <div className="text-left lg:text-right">
-            <p className="text-xs text-slate-400">Joined Players</p>
-            <p className="font-mono text-xl font-bold text-white tabular-nums">
+        <div className="flex items-center justify-between md:justify-end gap-4 pt-4 md:pt-0 border-t md:border-t-0 border-[#E5E7EB]">
+          <div className="text-left md:text-right">
+            <p className="text-xs text-[#737373]">Players</p>
+            <p className="font-mono text-lg font-bold text-[#171717] tabular-nums">
               {joinedCount} / {room.maxPlayers}
             </p>
           </div>
@@ -212,7 +208,7 @@ export function WaitingRoomPage({
             type="button"
             onClick={handleLeave}
             disabled={busyAction === 'leave'}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-200 text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-rose-50 border border-[#E5E7EB] hover:border-rose-200 text-[#171717] hover:text-rose-700 text-sm font-medium transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60"
           >
             {busyAction === 'leave' ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -227,30 +223,25 @@ export function WaitingRoomPage({
       {actionError && (
         <div
           role="alert"
-          className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-sm flex items-start gap-2.5"
+          className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-start gap-2.5"
         >
-          <AlertCircle className="w-4.5 h-4.5 text-rose-400 shrink-0 mt-0.5" />
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
           <span>{actionError}</span>
         </div>
       )}
 
-      {/* Main 2-Column Lobby Grid */}
+      {/* Lobby Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Connected Players Roster */}
-        <section className="lg:col-span-7 rounded-2xl bg-[#111829] border border-slate-800 p-6">
-          <div className="flex items-center justify-between gap-4 mb-5">
-            <div>
-              <h2 className="font-display text-xl font-bold text-white">
-                Connected Players
-              </h2>
-              <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
-                {onlineCount} online · {joinedCount} of {room.maxPlayers} seats filled
-              </p>
-            </div>
-            <Users className="w-5 h-5 text-cyan-400 shrink-0" />
+        {/* Players List */}
+        <section className="lg:col-span-7 rounded-2xl bg-white border border-[#E5E7EB] p-5 sm:p-6 shadow-xs">
+          <div className="flex items-center justify-between gap-4 mb-4">
+            <h2 className="font-display text-lg font-bold text-[#171717]">Players</h2>
+            <span className="text-xs text-[#737373] tabular-nums">
+              {joinedCount} of {room.maxPlayers} joined
+            </span>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {players.map((player) => {
               const isMe = player.uid === currentUid;
               const isRoomHost = player.uid === room.hostId;
@@ -259,50 +250,47 @@ export function WaitingRoomPage({
               return (
                 <div
                   key={player.uid}
-                  className={`p-4 rounded-xl border flex items-center justify-between gap-4 transition-colors ${
+                  className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 transition-colors ${
                     isMe
-                      ? 'bg-indigo-500/10 border-indigo-400/40'
-                      : 'bg-[#0B1020] border-slate-800'
+                      ? 'bg-[#EEF2FF]/60 border-[#6366F1]/40'
+                      : 'bg-[#F8FAFC] border-[#E5E7EB]'
                   }`}
                 >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 text-white font-display font-bold text-base flex items-center justify-center shrink-0">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-full bg-[#6366F1] text-white font-display font-bold text-sm flex items-center justify-center shrink-0">
                       {initial}
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-semibold text-white truncate max-w-[180px] sm:max-w-[260px]">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-semibold text-sm text-[#171717] truncate max-w-[160px] sm:max-w-[240px]">
                           {player.name}
                         </span>
                         {isMe && (
-                          <span className="text-xs font-medium text-cyan-300">(You)</span>
+                          <span className="text-xs font-medium text-[#6366F1]">(You)</span>
                         )}
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5 tabular-nums">
-                        <span>Seat 0{player.seatIndex + 1}</span>
-                        {isRoomHost && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
-                              <Crown className="w-3.5 h-3.5" />
-                              Host
-                            </span>
-                          </>
+                      <div className="flex items-center gap-2 text-xs text-[#737373] mt-0.5">
+                        {isRoomHost ? (
+                          <span className="inline-flex items-center gap-1 text-[#4F46E5] font-medium">
+                            <Crown className="w-3.5 h-3.5" />
+                            Host
+                          </span>
+                        ) : (
+                          <span>Player</span>
                         )}
                       </div>
                     </div>
                   </div>
 
-                  {/* Explicit Text + Icon Connection Status */}
-                  <div className="shrink-0 flex items-center gap-1.5 text-xs font-medium">
+                  <div className="shrink-0 text-xs font-medium">
                     {player.connected ? (
-                      <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                      <span className="inline-flex items-center gap-1 text-emerald-700">
                         <Wifi className="w-3.5 h-3.5" />
                         Online
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1.5 text-slate-400">
-                        <WifiOff className="w-3.5 h-3.5 text-amber-400" />
+                      <span className="inline-flex items-center gap-1 text-[#737373]">
+                        <WifiOff className="w-3.5 h-3.5 text-amber-600" />
                         Offline
                       </span>
                     )}
@@ -311,69 +299,41 @@ export function WaitingRoomPage({
               );
             })}
 
-            {/* Empty Seat Slots */}
             {Array.from({ length: room.maxPlayers }, (_, seatIdx) => seatIdx)
               .filter((seatIdx) => !players.some((p) => p.seatIndex === seatIdx))
               .slice(0, openSlots)
               .map((seatIdx) => (
                 <div
                   key={`open-seat-${seatIdx}`}
-                  className="p-4 rounded-xl border border-dashed border-slate-800 bg-[#0B1020]/50 flex items-center justify-between gap-4 text-slate-500"
+                  className="p-3.5 rounded-xl border border-dashed border-[#E5E7EB] bg-[#F8FAFC]/60 flex items-center justify-between gap-3 text-[#737373]"
                 >
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-10 h-10 rounded-xl border border-slate-800 bg-[#0E1526] flex items-center justify-center font-mono text-xs tabular-nums">
-                      0{seatIdx + 1}
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-full border border-[#E5E7EB] bg-white flex items-center justify-center font-mono text-xs tabular-nums">
+                      {seatIdx + 1}
                     </div>
-                    <span className="text-sm">Waiting for friend to join...</span>
+                    <span className="text-sm">Waiting for friend...</span>
                   </div>
-                  <span className="text-xs font-mono">OPEN</span>
                 </div>
               ))}
           </div>
         </section>
 
-        {/* Right: Game Selection & Host Match Launch */}
-        <section className="lg:col-span-5 rounded-2xl bg-[#111829] border border-slate-800 p-6 space-y-6">
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-3">
-              <h2 className="font-display text-xl font-bold text-white">Selected Game</h2>
-              <Gamepad2 className="w-5 h-5 text-indigo-400" />
-            </div>
-
-            <div className="rounded-xl overflow-hidden border border-slate-800 bg-[#0B1020]">
-              <div className="aspect-[16/9] relative bg-[#080D1A]">
-                <img
-                  src={selectedGame.image}
-                  alt={selectedGame.title}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0B1020] via-transparent to-transparent" />
-              </div>
-              <div className="p-4">
-                <div className="flex items-baseline justify-between gap-2">
-                  <h3 className="font-display text-lg font-bold text-white">
-                    {selectedGame.title}
-                  </h3>
-                  <span className="text-xs font-semibold text-emerald-300">Playable Now</span>
-                </div>
-                <p className="text-xs text-slate-400 mt-1 tabular-nums">
-                  {selectedGame.playerLabel} · {selectedGame.category}
-                </p>
-                <p className="text-xs text-slate-300 mt-2 leading-relaxed">
-                  {selectedGame.description}
-                </p>
-              </div>
+        {/* Game Selection & Start */}
+        <section className="lg:col-span-5 rounded-2xl bg-white border border-[#E5E7EB] p-5 sm:p-6 space-y-5 shadow-xs">
+          <div className="flex items-center gap-3.5 pb-4 border-b border-[#E5E7EB]">
+            <GameArtwork gameId={selectedGame.id} className="w-12 h-12 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-xs text-[#737373]">Selected Game</p>
+              <h2 className="font-display text-lg font-bold text-[#171717] truncate">
+                {selectedGame.title}
+              </h2>
             </div>
           </div>
 
-          {/* Host Controls */}
           {isHost ? (
-            <div className="space-y-5 pt-2 border-t border-slate-800/80">
+            <div className="space-y-5">
               <div>
-                <p className="text-xs font-medium text-slate-300 mb-2">
-                  Switch Game Mode
-                </p>
+                <p className="text-xs font-medium text-[#737373] mb-2">Switch Game</p>
                 <div className="grid grid-cols-2 gap-2">
                   {GAMES_CATALOG.map((g) => {
                     const active = g.id === room.gameType;
@@ -383,16 +343,13 @@ export function WaitingRoomPage({
                         type="button"
                         disabled={busyAction !== null}
                         onClick={() => handleSelectGame(g.id)}
-                        className={`px-3 py-2 rounded-lg text-left text-xs font-semibold border transition-colors cursor-pointer ${
+                        className={`px-3 py-2.5 rounded-xl text-left text-xs font-semibold border transition-colors cursor-pointer ${
                           active
-                            ? 'bg-indigo-500/20 border-cyan-400 text-white'
-                            : 'bg-[#0B1020] border-slate-800 text-slate-400 hover:text-white hover:border-slate-600'
+                            ? 'bg-[#EEF2FF] border-[#6366F1] text-[#4F46E5]'
+                            : 'bg-white border-[#E5E7EB] text-[#171717] hover:border-[#6366F1]/40'
                         }`}
                       >
                         <div className="truncate">{g.title}</div>
-                        <div className="text-[11px] font-normal text-slate-400 mt-0.5 tabular-nums">
-                          {g.playerLabel}
-                        </div>
                       </button>
                     );
                   })}
@@ -400,9 +357,7 @@ export function WaitingRoomPage({
               </div>
 
               <div>
-                <p className="text-xs font-medium text-slate-300 mb-2">
-                  Room Capacity
-                </p>
+                <p className="text-xs font-medium text-[#737373] mb-2">Max Players</p>
                 <div className="grid grid-cols-3 gap-2">
                   {[2, 3, 4].map((cap) => {
                     const active = room.maxPlayers === cap;
@@ -413,10 +368,10 @@ export function WaitingRoomPage({
                         type="button"
                         disabled={disabled}
                         onClick={() => handleMaxPlayersChange(cap)}
-                        className={`py-2 px-3 rounded-lg text-xs font-semibold border transition-colors tabular-nums cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                        className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors tabular-nums cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                           active
-                            ? 'bg-indigo-500 border-indigo-400 text-white'
-                            : 'bg-[#0B1020] border-slate-800 text-slate-300 hover:border-slate-600'
+                            ? 'bg-[#6366F1] border-[#6366F1] text-white'
+                            : 'bg-white border-[#E5E7EB] text-[#171717] hover:border-[#6366F1]/40'
                         }`}
                       >
                         {cap} Max
@@ -426,46 +381,45 @@ export function WaitingRoomPage({
                 </div>
               </div>
 
-              <div className="space-y-2.5 pt-1">
+              <div className="space-y-2 pt-1">
                 <button
                   type="button"
                   onClick={handleStart}
                   disabled={!canStart || busyAction === 'start'}
-                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 disabled:opacity-45 disabled:cursor-not-allowed text-white font-semibold text-sm sm:text-base transition-all cursor-pointer whitespace-nowrap"
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#6366F1] hover:bg-[#4F46E5] disabled:opacity-45 disabled:cursor-not-allowed text-white font-semibold text-sm sm:text-base transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {busyAction === 'start' ? (
                     <>
-                      <Loader2 className="w-4.5 h-4.5 animate-spin" />
-                      Starting Session...
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Starting Game...
                     </>
                   ) : (
                     <>
-                      <Play className="w-4.5 h-4.5" />
+                      <Play className="w-4 h-4" />
                       Start Game
                     </>
                   )}
                 </button>
 
                 {joinedCount < 2 && (
-                  <p className="text-xs text-center text-slate-400">
-                    Waiting for a second player to join before starting.
+                  <p className="text-xs text-center text-[#737373]">
+                    Waiting for a second player to join.
                   </p>
                 )}
                 {joinedCount > selectedGame.maxPlayers && (
-                  <p className="text-xs text-center text-amber-300">
-                    {selectedGame.title} supports {selectedGame.maxPlayers} players (currently{' '}
-                    {joinedCount} in room). Switch to Quiz Battle for 2–4 players.
+                  <p className="text-xs text-center text-amber-700">
+                    {selectedGame.title} supports {selectedGame.maxPlayers} players. Switch to Quiz Battle for {joinedCount} players.
                   </p>
                 )}
               </div>
             </div>
           ) : (
-            <div className="p-4 rounded-xl bg-[#0B1020] border border-slate-800 text-center space-y-1">
-              <p className="text-sm font-semibold text-white">
-                Waiting for Host to Start
+            <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] text-center space-y-1">
+              <p className="text-sm font-semibold text-[#171717]">
+                Waiting for host to start
               </p>
-              <p className="text-xs text-slate-400">
-                Your lobby updates automatically when the host switches games or starts the match.
+              <p className="text-xs text-[#737373]">
+                The game will open automatically once the host starts.
               </p>
             </div>
           )}
