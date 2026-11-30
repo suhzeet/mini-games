@@ -1,0 +1,6 @@
+{
+  "name": "Friends Game Hub",
+  "description": "Real-time multiplayer mini-games hub for groups of 2 to 4 friends using private rooms and 6-character room codes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
