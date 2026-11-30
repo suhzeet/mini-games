@@ -14,7 +14,7 @@ const SAMPLE_RULES_SNIPPET = `{
     "rooms": {
       ".read": false,
       "$roomCode": {
-        ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{6}$/)",
+        ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{6}$/) && (!data.exists() || data.child('players').hasChild(auth.uid))",
         ".write": "auth != null && $roomCode.matches(/^[A-Z0-9]{6}$/) && ((!data.exists() && newData.exists() && newData.child('hostId').val() === auth.uid) || (data.exists() && !newData.exists() && !data.child('players').hasChildren()))"
       }
     }

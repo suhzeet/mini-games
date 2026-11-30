@@ -1,24 +1,65 @@
-import { initializeApp } from 'firebase/app';
+import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged, signInAnonymously, User } from 'firebase/auth';
 import { getDatabase, onValue, ref } from 'firebase/database';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { FirebaseSetupIssue } from '../types/game';
 
-const resolvedDatabaseURL =
-  (firebaseConfig as { databaseURL?: string }).databaseURL ||
-  import.meta.env.VITE_FIREBASE_DATABASE_URL ||
-  `https://${firebaseConfig.projectId}-default-rtdb.firebaseio.com`;
+function pickEnv(envValue: string | undefined, fallback?: string): string {
+  const trimmed = envValue?.trim();
+  if (trimmed) return trimmed;
+  return fallback?.trim() || '';
+}
 
-const app = initializeApp({
-  ...firebaseConfig,
+const viteEnv: Record<string, string | undefined> =
+  (import.meta as { env?: Record<string, string | undefined> }).env ?? {};
+
+const resolvedProjectId = pickEnv(
+  viteEnv.VITE_FIREBASE_PROJECT_ID,
+  firebaseConfig.projectId
+);
+
+const resolvedDatabaseURL = pickEnv(
+  viteEnv.VITE_FIREBASE_DATABASE_URL,
+  (firebaseConfig as { databaseURL?: string }).databaseURL ||
+    `https://${resolvedProjectId}-default-rtdb.firebaseio.com`
+);
+
+const resolvedFirestoreDbId = pickEnv(
+  viteEnv.VITE_FIREBASE_FIRESTORE_DATABASE_ID,
+  firebaseConfig.firestoreDatabaseId
+);
+
+const resolvedFirebaseConfig = {
+  apiKey: pickEnv(viteEnv.VITE_FIREBASE_API_KEY, firebaseConfig.apiKey),
+  authDomain: pickEnv(viteEnv.VITE_FIREBASE_AUTH_DOMAIN, firebaseConfig.authDomain),
+  projectId: resolvedProjectId,
+  storageBucket: pickEnv(
+    viteEnv.VITE_FIREBASE_STORAGE_BUCKET,
+    firebaseConfig.storageBucket
+  ),
+  messagingSenderId: pickEnv(
+    viteEnv.VITE_FIREBASE_MESSAGING_SENDER_ID,
+    firebaseConfig.messagingSenderId
+  ),
+  appId: pickEnv(viteEnv.VITE_FIREBASE_APP_ID, firebaseConfig.appId),
   databaseURL: resolvedDatabaseURL,
-});
+};
+
+if (!resolvedFirebaseConfig.apiKey || !resolvedFirebaseConfig.projectId || !resolvedFirebaseConfig.appId) {
+  throw new Error(
+    'Missing required Firebase client configuration (apiKey, projectId, or appId).'
+  );
+}
+
+const app = getApps().length > 0 ? getApp() : initializeApp(resolvedFirebaseConfig);
 
 export const auth = getAuth(app);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const db = resolvedFirestoreDbId
+  ? getFirestore(app, resolvedFirestoreDbId)
+  : getFirestore(app);
 export const rtdb = getDatabase(app, resolvedDatabaseURL);
-export const firebaseProjectId = firebaseConfig.projectId;
+export const firebaseProjectId = resolvedProjectId;
 export const rtdbDatabaseUrl = resolvedDatabaseURL;
 
 export enum OperationType {
@@ -83,7 +124,9 @@ async function testConnection() {
   }
 }
 
-void testConnection();
+if (typeof window !== 'undefined') {
+  void testConnection();
+}
 
 export function classifyFirebaseError(error: unknown): FirebaseSetupIssue | null {
   const raw = error instanceof Error ? `${error.name} ${error.message}` : String(error);
@@ -92,8 +135,10 @@ export function classifyFirebaseError(error: unknown): FirebaseSetupIssue | null
   if (
     code === 'auth/operation-not-allowed' ||
     code === 'auth/admin-restricted-operation' ||
+    code === 'auth/configuration-not-found' ||
     raw.includes('operation-not-allowed') ||
-    raw.includes('admin-restricted-operation')
+    raw.includes('admin-restricted-operation') ||
+    raw.includes('configuration-not-found')
   ) {
     return {
       code: 'anonymous-auth-disabled',
@@ -150,6 +195,27 @@ export async function ensureAnonymousAuth(): Promise<User> {
 
   const credential = await signInAnonymously(auth);
   return credential.user;
+}
+
+let serverTimeOffsetMs = 0;
+
+if (typeof window !== 'undefined') {
+  onValue(
+    ref(rtdb, '.info/serverTimeOffset'),
+    (snap) => {
+      const val = snap.val();
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        serverTimeOffsetMs = val;
+      }
+    },
+    () => {
+      // Ignore offset subscription error
+    }
+  );
+}
+
+export function getServerNow(): number {
+  return Date.now() + serverTimeOffsetMs;
 }
 
 export function subscribeRtdbConnection(onStatusChange: (connected: boolean) => void): () => void {

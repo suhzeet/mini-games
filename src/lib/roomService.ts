@@ -55,19 +55,38 @@ export function validateDisplayName(raw: string): string | null {
   return null;
 }
 
+export function getRoomCodeFromLocation(): string | null {
+  try {
+    const url = new URL(window.location.href);
+    const queryCode = url.searchParams.get('room');
+    if (queryCode) {
+      const normalized = normalizeRoomCode(queryCode);
+      if (normalized.length === 6) return normalized;
+    }
+
+    const pathMatch = url.pathname.match(/^\/(?:room|join)\/([a-zA-Z0-9]{6})\/?$/);
+    if (pathMatch) {
+      const normalized = normalizeRoomCode(pathMatch[1]);
+      if (normalized.length === 6) return normalized;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function saveActiveRoomCode(code: string | null): void {
   try {
     if (code) {
       sessionStorage.setItem(ACTIVE_ROOM_STORAGE_KEY, code);
-      const url = new URL(window.location.href);
-      url.searchParams.set('room', code);
-      window.history.replaceState({}, '', url.toString());
+      window.history.replaceState({}, '', `/room/${code}`);
     } else {
       sessionStorage.removeItem(ACTIVE_ROOM_STORAGE_KEY);
-      const url = new URL(window.location.href);
-      if (url.searchParams.has('room')) {
-        url.searchParams.delete('room');
-        window.history.replaceState({}, '', url.toString());
+      if (
+        window.location.pathname.startsWith('/room/') ||
+        new URL(window.location.href).searchParams.has('room')
+      ) {
+        window.history.replaceState({}, '', '/');
       }
     }
   } catch {
@@ -77,11 +96,8 @@ export function saveActiveRoomCode(code: string | null): void {
 
 export function getSavedRoomCode(): string | null {
   try {
-    const urlCode = new URL(window.location.href).searchParams.get('room');
-    if (urlCode) {
-      const normalized = normalizeRoomCode(urlCode);
-      if (normalized.length === 6) return normalized;
-    }
+    const locationCode = getRoomCodeFromLocation();
+    if (locationCode) return locationCode;
     const stored = sessionStorage.getItem(ACTIVE_ROOM_STORAGE_KEY);
     return stored && stored.length === 6 ? stored : null;
   } catch {
@@ -127,46 +143,56 @@ export async function createRoom(params: {
     const code = generateRoomCode();
     const roomRef = ref(rtdb, `rooms/${code}`);
 
-    const result = await runTransaction(roomRef, (existing) => {
-      if (existing !== null) {
-        return; // Abort transaction if collision
-      }
-      const now = serverTimestamp();
-      return {
-        code,
-        hostId: user.uid,
-        gameType: params.gameType,
-        maxPlayers: clampedMax,
-        status: 'waiting',
-        createdAt: now,
-        updatedAt: now,
-        seats: {
-          '0': user.uid,
-        },
-        players: {
-          [user.uid]: {
-            uid: user.uid,
-            name: cleanName,
-            seatIndex: 0,
-            isHost: true,
-            connected: true,
-            joinedAt: now,
-            lastSeen: now,
-            score: 0,
+    try {
+      const result = await runTransaction(roomRef, (existing) => {
+        if (existing !== null) {
+          return; // Abort transaction if collision
+        }
+        const now = serverTimestamp();
+        return {
+          code,
+          hostId: user.uid,
+          gameType: params.gameType,
+          maxPlayers: clampedMax,
+          status: 'waiting',
+          createdAt: now,
+          updatedAt: now,
+          seats: {
+            '0': user.uid,
           },
-        },
-        gameState: {
-          phase: 'waiting',
-          round: 0,
-          startedAt: 0,
-        },
-      };
-    });
+          players: {
+            [user.uid]: {
+              uid: user.uid,
+              name: cleanName,
+              seatIndex: 0,
+              isHost: true,
+              connected: true,
+              joinedAt: now,
+              lastSeen: now,
+              score: 0,
+            },
+          },
+          gameState: {
+            phase: 'waiting',
+            round: 0,
+            startedAt: 0,
+          },
+        };
+      });
 
-    if (result.committed && result.snapshot.exists()) {
-      const created = result.snapshot.val() as RoomData;
-      saveActiveRoomCode(code);
-      return created;
+      if (result.committed && result.snapshot.exists()) {
+        const created = result.snapshot.val() as RoomData;
+        saveActiveRoomCode(code);
+        return created;
+      }
+    } catch (err) {
+      // If a rare code collision occurred on an existing room owned by others,
+      // status will be readable; retry with a fresh code. Otherwise rethrow (e.g. locked rules).
+      const statusCheck = await get(ref(rtdb, `rooms/${code}/status`)).catch(() => null);
+      if (statusCheck?.exists()) {
+        continue;
+      }
+      throw err;
     }
   }
 
@@ -190,19 +216,17 @@ export async function joinRoom(params: {
   savePlayerName(cleanName);
 
   const roomRef = ref(rtdb, `rooms/${code}`);
-  const snapshot = await get(roomRef);
+  const statusSnap = await get(ref(rtdb, `rooms/${code}/status`));
 
-  if (!snapshot.exists()) {
+  if (!statusSnap.exists()) {
     throw new RoomActionError(`Room "${code}" does not exist. Check the code and try again.`);
   }
 
-  const room = snapshot.val() as RoomData;
-  const existingPlayers = room.players || {};
-  const existingPlayer = existingPlayers[user.uid];
+  const playerRef = ref(rtdb, `rooms/${code}/players/${user.uid}`);
+  const myPlayerSnap = await get(playerRef);
 
   // Reconnection if this authenticated player is already a member
-  if (existingPlayer) {
-    const playerRef = ref(rtdb, `rooms/${code}/players/${user.uid}`);
+  if (myPlayerSnap.exists()) {
     await update(playerRef, {
       name: cleanName,
       connected: true,
@@ -213,9 +237,21 @@ export async function joinRoom(params: {
     return updatedSnap.val() as RoomData;
   }
 
-  if (room.status !== 'waiting') {
+  if (statusSnap.val() !== 'waiting') {
     throw new RoomActionError('This room is already in a match and cannot accept new players.');
   }
+
+  const [maxPlayersSnap, hostIdSnap, seatsSnap, playersSnap] = await Promise.all([
+    get(ref(rtdb, `rooms/${code}/maxPlayers`)),
+    get(ref(rtdb, `rooms/${code}/hostId`)),
+    get(ref(rtdb, `rooms/${code}/seats`)),
+    get(ref(rtdb, `rooms/${code}/players`)),
+  ]);
+
+  const maxPlayers = Number(maxPlayersSnap.val() ?? 2);
+  const hostId = String(hostIdSnap.val() ?? '');
+  const currentSeats = (seatsSnap.val() as Record<string, string> | null) || {};
+  const existingPlayers = (playersSnap.val() as Record<string, PlayerInfo> | null) || {};
 
   // Prevent duplicate display names among distinct players
   const lowerRequested = cleanName.toLowerCase();
@@ -230,9 +266,8 @@ export async function joinRoom(params: {
 
   // Claim an open seat atomically using a seat transaction (enforced by database.rules.json)
   let claimedSeat: number | null = null;
-  const currentSeats = room.seats || {};
 
-  for (let seat = 0; seat < room.maxPlayers; seat++) {
+  for (let seat = 0; seat < maxPlayers; seat++) {
     if (currentSeats[String(seat)]) continue;
     const seatRef = ref(rtdb, `rooms/${code}/seats/${seat}`);
     const tx = await runTransaction(seatRef, (val) => {
@@ -248,7 +283,7 @@ export async function joinRoom(params: {
   }
 
   if (claimedSeat === null) {
-    throw new RoomActionError(`Room "${code}" is full (${room.maxPlayers}/${room.maxPlayers} players).`);
+    throw new RoomActionError(`Room "${code}" is full (${maxPlayers}/${maxPlayers} players).`);
   }
 
   const now = serverTimestamp();
@@ -257,7 +292,7 @@ export async function joinRoom(params: {
       uid: user.uid,
       name: cleanName,
       seatIndex: claimedSeat,
-      isHost: room.hostId === user.uid,
+      isHost: hostId === user.uid,
       connected: true,
       joinedAt: now,
       lastSeen: now,
@@ -360,6 +395,12 @@ export async function leaveRoom(roomCode: string): Promise<void> {
     await onDisconnect(ref(rtdb, `rooms/${code}/players/${user.uid}`)).cancel();
   } catch {
     // Ignore
+  }
+
+  const myPlayerSnap = await get(ref(rtdb, `rooms/${code}/players/${user.uid}`));
+  if (!myPlayerSnap.exists()) {
+    saveActiveRoomCode(null);
+    return;
   }
 
   const snap = await get(roomRef);
@@ -465,18 +506,26 @@ export async function startGame(roomCode: string): Promise<void> {
   }
 
   const players = getSortedPlayers(room);
-  if (players.length < 2) {
+  const minRequired = 2;
+  const maxAllowed = room.gameType === 'quiz-battle' ? 4 : 2;
+
+  if (players.length < minRequired) {
     throw new RoomActionError('At least 2 players must join before starting the game.');
   }
+
+  if (players.length > maxAllowed) {
+    throw new RoomActionError(
+      `This game supports up to ${maxAllowed} players. Switch to Quiz Battle for ${players.length} players.`
+    );
+  }
+
+  const { createInitialRoomGameState } = await import('./gameEngines');
+  const initialGameState = createInitialRoomGameState(room.gameType, players);
 
   await update(roomRef, {
     status: 'playing',
     updatedAt: serverTimestamp(),
-    gameState: {
-      phase: 'staging',
-      round: 1,
-      startedAt: Date.now(),
-    },
+    gameState: initialGameState,
   });
 }
 

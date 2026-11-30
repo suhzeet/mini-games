@@ -5,27 +5,32 @@
     "rooms": {
       ".read": false,
       "$roomCode": {
-        ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{6}$/)",
+        ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{6}$/) && (!data.exists() || data.child('players').hasChild(auth.uid))",
         ".write": "auth != null && $roomCode.matches(/^[A-Z0-9]{6}$/) && ((!data.exists() && newData.exists() && newData.child('hostId').val() === auth.uid) || (data.exists() && !newData.exists() && !data.child('players').hasChildren()))",
-        ".validate": "newData.hasChildren(['code', 'hostId', 'gameType', 'maxPlayers', 'status', 'createdAt', 'updatedAt', 'players', 'seats', 'gameState']) && newData.child('code').val() === $roomCode",
+        ".validate": "(!data.exists() ? newData.hasChildren(['code', 'hostId', 'gameType', 'maxPlayers', 'status', 'createdAt', 'updatedAt', 'players', 'seats', 'gameState']) : (newData.hasChildren(['code', 'hostId', 'gameType', 'maxPlayers', 'status', 'createdAt', 'updatedAt', 'gameState']) && (!newData.child('players').exists() || newData.child('seats').exists()))) && newData.child('code').val() === $roomCode",
         "code": {
+          ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{6}$/)",
           ".validate": "newData.isString() && newData.val() === $roomCode && newData.val().matches(/^[A-Z0-9]{6}$/) && (!data.exists() || newData.val() === data.val())"
         },
         "hostId": {
-          ".write": "auth != null && root.child('rooms').child($roomCode).exists() && root.child('rooms').child($roomCode).child('hostId').val() === auth.uid && root.child('rooms').child($roomCode).child('players').hasChild(newData.val())",
+          ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{6}$/)",
+          ".write": "auth != null && root.child('rooms').child($roomCode).exists() && root.child('rooms').child($roomCode).child('hostId').val() === auth.uid && root.child('rooms').child($roomCode).child('players').hasChild(newData.val()) && newData.parent().child('players').hasChild(newData.val()) && newData.val() !== auth.uid",
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
         },
         "gameType": {
+          ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{6}$/)",
           ".write": "auth != null && root.child('rooms').child($roomCode).child('hostId').val() === auth.uid && root.child('rooms').child($roomCode).child('status').val() === 'waiting'",
           ".validate": "newData.isString() && (newData.val() === 'tic-tac-toe' || newData.val() === 'rock-paper-scissors' || newData.val() === 'quiz-battle' || newData.val() === 'connect-four')"
         },
         "maxPlayers": {
+          ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{6}$/)",
           ".write": "auth != null && root.child('rooms').child($roomCode).child('hostId').val() === auth.uid && root.child('rooms').child($roomCode).child('status').val() === 'waiting'",
           ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 4 && newData.val() % 1 === 0"
         },
         "status": {
+          ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{6}$/)",
           ".write": "auth != null && root.child('rooms').child($roomCode).child('hostId').val() === auth.uid && ((data.val() === 'waiting' && newData.val() === 'playing') || (data.val() === 'playing' && newData.val() === 'waiting'))",
-          ".validate": "newData.isString() && (newData.val() === 'waiting' || newData.val() === 'playing' || newData.val() === 'finished')"
+          ".validate": "newData.isString() && (!data.exists() ? newData.val() === 'waiting' : (newData.val() === 'waiting' || newData.val() === 'playing' || newData.val() === 'finished'))"
         },
         "createdAt": {
           ".validate": "newData.isNumber() && (!data.exists() || newData.val() === data.val())"
@@ -35,15 +40,18 @@
           ".validate": "newData.isNumber() && newData.val() <= now + 60000"
         },
         "seats": {
+          ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{6}$/)",
           "$seatIndex": {
-            ".write": "auth != null && $seatIndex.matches(/^[0-3]$/) && (($seatIndex === '0' && 0 < root.child('rooms').child($roomCode).child('maxPlayers').val()) || ($seatIndex === '1' && 1 < root.child('rooms').child($roomCode).child('maxPlayers').val()) || ($seatIndex === '2' && 2 < root.child('rooms').child($roomCode).child('maxPlayers').val()) || ($seatIndex === '3' && 3 < root.child('rooms').child($roomCode).child('maxPlayers').val())) && ((!data.exists() && newData.val() === auth.uid && root.child('rooms').child($roomCode).child('status').val() === 'waiting') || (data.val() === auth.uid && !newData.exists()) || (root.child('rooms').child($roomCode).child('hostId').val() === auth.uid && !newData.exists()))",
-            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+            ".write": "auth != null && $seatIndex.matches(/^[0-3]$/) && ((!data.exists() && newData.val() === auth.uid && root.child('rooms').child($roomCode).child('status').val() === 'waiting' && (($seatIndex === '0' && 0 < root.child('rooms').child($roomCode).child('maxPlayers').val()) || ($seatIndex === '1' && 1 < root.child('rooms').child($roomCode).child('maxPlayers').val()) || ($seatIndex === '2' && 2 < root.child('rooms').child($roomCode).child('maxPlayers').val()) || ($seatIndex === '3' && 3 < root.child('rooms').child($roomCode).child('maxPlayers').val()))) || (data.val() === auth.uid && !newData.exists()) || (root.child('rooms').child($roomCode).child('hostId').val() === auth.uid && !newData.exists()))",
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128 && (!data.parent().parent().exists() ? ($seatIndex === '0' && newData.val() === newData.parent().parent().child('hostId').val()) : true)"
           }
         },
         "players": {
+          ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{6}$/) && (data.hasChild(auth.uid) || root.child('rooms').child($roomCode).child('status').val() === 'waiting')",
           "$uid": {
-            ".write": "auth != null && (($uid === auth.uid && ((data.exists() && !newData.exists()) || (newData.exists() && (data.exists() || root.child('rooms').child($roomCode).child('status').val() === 'waiting') && root.child('rooms').child($roomCode).child('seats').child(newData.child('seatIndex').val() + '').val() === auth.uid))) || (root.child('rooms').child($roomCode).child('hostId').val() === auth.uid && data.exists() && newData.exists()))",
-            ".validate": "newData.hasChildren(['uid', 'name', 'seatIndex', 'isHost', 'connected', 'joinedAt', 'lastSeen', 'score'])",
+            ".read": "auth != null && $roomCode.matches(/^[A-Z0-9]{6}$/) && ($uid === auth.uid || data.parent().hasChild(auth.uid))",
+            ".write": "auth != null && $uid === auth.uid && ((data.exists() && !newData.exists()) || (newData.exists() && (data.exists() || root.child('rooms').child($roomCode).child('status').val() === 'waiting') && root.child('rooms').child($roomCode).child('seats').child(newData.child('seatIndex').val() + '').val() === auth.uid))",
+            ".validate": "newData.hasChildren(['uid', 'name', 'seatIndex', 'isHost', 'connected', 'joinedAt', 'lastSeen', 'score']) && (!data.parent().parent().exists() ? ($uid === newData.parent().parent().child('hostId').val() && newData.child('seatIndex').val() === 0 && newData.child('isHost').val() === true) : true)",
             "uid": {
               ".validate": "newData.isString() && newData.val() === $uid"
             },
@@ -54,6 +62,7 @@
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3 && newData.val() % 1 === 0 && (!data.exists() || newData.val() === data.val())"
             },
             "isHost": {
+              ".write": "auth != null && root.child('rooms').child($roomCode).child('hostId').val() === auth.uid && data.parent().exists() && newData.parent().parent().parent().child('hostId').val() === $uid",
               ".validate": "newData.isBoolean() && newData.val() === (newData.parent().parent().parent().child('hostId').val() === $uid)"
             },
             "connected": {
@@ -74,16 +83,200 @@
           }
         },
         "gameState": {
-          ".write": "auth != null && root.child('rooms').child($roomCode).child('hostId').val() === auth.uid",
-          ".validate": "newData.hasChildren(['phase', 'round', 'startedAt'])",
+          ".write": "auth != null && root.child('rooms').child($roomCode).child('players').hasChild(auth.uid) && ((root.child('rooms').child($roomCode).child('hostId').val() === auth.uid && (root.child('rooms').child($roomCode).child('status').val() === 'waiting' || (newData.parent().child('status').val() === 'waiting' && newData.child('phase').val() === 'waiting') || (root.child('rooms').child($roomCode).child('gameType').val() === 'quiz-battle' && data.child('phase').val() === 'leaderboard'))) || (root.child('rooms').child($roomCode).child('gameType').val() === 'tic-tac-toe' && ((data.child('phase').val() === 'playing' && data.child('ttt').child('currentTurnUid').val() === auth.uid) || (data.child('phase').val() === 'finished' && newData.child('phase').val() === 'playing' && (data.child('ttt').child('playerXUid').val() === auth.uid || data.child('ttt').child('playerOUid').val() === auth.uid)))) || (root.child('rooms').child($roomCode).child('gameType').val() === 'connect-four' && ((data.child('phase').val() === 'playing' && data.child('c4').child('currentTurnUid').val() === auth.uid) || (data.child('phase').val() === 'finished' && newData.child('phase').val() === 'playing' && (data.child('c4').child('redUid').val() === auth.uid || data.child('c4').child('yellowUid').val() === auth.uid)))) || (root.child('rooms').child($roomCode).child('gameType').val() === 'rock-paper-scissors' && (data.child('rps').child('p1Uid').val() === auth.uid || data.child('rps').child('p2Uid').val() === auth.uid) && (((data.child('phase').val() === 'choosing' || data.child('phase').val() === 'revealing') && newData.child('phase').val() === 'finished') || (data.child('phase').val() === 'finished' && newData.child('phase').val() === 'choosing'))) || (root.child('rooms').child($roomCode).child('gameType').val() === 'quiz-battle' && (data.child('phase').val() === 'question' || data.child('phase').val() === 'reveal') && newData.child('phase').val() !== data.child('phase').val()))",
+          ".validate": "newData.hasChildren(['phase', 'round', 'startedAt']) && (!data.parent().exists() ? (newData.child('phase').val() === 'waiting' && newData.child('round').val() === 0) : true) && ((newData.parent().child('status').val() === 'waiting' && newData.child('phase').val() === 'waiting' && !newData.child('ttt').exists() && !newData.child('rps').exists() && !newData.child('quiz').exists() && !newData.child('c4').exists()) || (newData.parent().child('status').val() === 'playing' && ((newData.parent().child('gameType').val() === 'tic-tac-toe' && newData.child('ttt').exists() && !newData.child('rps').exists() && !newData.child('quiz').exists() && !newData.child('c4').exists() && (newData.child('phase').val() === 'playing' || newData.child('phase').val() === 'finished')) || (newData.parent().child('gameType').val() === 'rock-paper-scissors' && newData.child('rps').exists() && !newData.child('ttt').exists() && !newData.child('quiz').exists() && !newData.child('c4').exists() && (newData.child('phase').val() === 'choosing' || newData.child('phase').val() === 'revealing' || newData.child('phase').val() === 'finished')) || (newData.parent().child('gameType').val() === 'quiz-battle' && newData.child('quiz').exists() && !newData.child('ttt').exists() && !newData.child('rps').exists() && !newData.child('c4').exists() && (newData.child('phase').val() === 'question' || newData.child('phase').val() === 'reveal' || newData.child('phase').val() === 'leaderboard')) || (newData.parent().child('gameType').val() === 'connect-four' && newData.child('c4').exists() && !newData.child('ttt').exists() && !newData.child('rps').exists() && !newData.child('quiz').exists() && (newData.child('phase').val() === 'playing' || newData.child('phase').val() === 'finished')))))",
           "phase": {
-            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 32"
+            ".validate": "newData.isString() && (newData.val() === 'waiting' || newData.val() === 'playing' || newData.val() === 'finished' || newData.val() === 'choosing' || newData.val() === 'revealing' || newData.val() === 'question' || newData.val() === 'reveal' || newData.val() === 'leaderboard')"
           },
           "round": {
-            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000 && newData.val() % 1 === 0 && (!data.exists() || newData.val() === data.val() || newData.val() === data.val() + 1 || (newData.val() === 0 && newData.parent().parent().child('status').val() === 'waiting'))"
           },
           "startedAt": {
-            ".validate": "newData.isNumber()"
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "ttt": {
+            ".validate": "newData.hasChildren(['board', 'currentTurnUid', 'playerXUid', 'playerOUid', 'startingUid', 'moveCount', 'stats']) && newData.child('playerXUid').val() !== newData.child('playerOUid').val() && (!data.exists() ? (newData.parent().parent().child('players').hasChild(newData.child('playerXUid').val()) && newData.parent().parent().child('players').hasChild(newData.child('playerOUid').val()) && newData.child('board').val() === '---------' && newData.child('moveCount').val() === 0 && newData.parent().child('phase').val() === 'playing' && !newData.child('winnerUid').exists() && !newData.child('winnerSymbol').exists() && !newData.child('winningLine').exists()) : (data.parent().child('phase').val() === 'finished' ? (newData.parent().child('round').val() === data.parent().child('round').val() + 1 && newData.parent().child('phase').val() === 'playing' && newData.child('board').val() === '---------' && newData.child('moveCount').val() === 0 && !newData.child('winnerUid').exists() && !newData.child('winnerSymbol').exists() && !newData.child('winningLine').exists()) : (newData.parent().child('round').val() === data.parent().child('round').val() && ((newData.parent().child('phase').val() === 'finished' && newData.child('winnerSymbol').exists() && ((newData.child('winnerSymbol').val() === 'X' && newData.child('winnerUid').val() === newData.child('playerXUid').val() && data.child('currentTurnUid').val() === newData.child('playerXUid').val()) || (newData.child('winnerSymbol').val() === 'O' && newData.child('winnerUid').val() === newData.child('playerOUid').val() && data.child('currentTurnUid').val() === newData.child('playerOUid').val()) || (newData.child('winnerSymbol').val() === 'draw' && !newData.child('winnerUid').exists() && !newData.child('winningLine').exists() && newData.child('moveCount').val() === 9))) || (newData.parent().child('phase').val() === 'playing' && newData.child('currentTurnUid').val() !== data.child('currentTurnUid').val() && !newData.child('winnerUid').exists() && !newData.child('winnerSymbol').exists() && !newData.child('winningLine').exists())))))",
+            "board": {
+              ".validate": "newData.isString() && newData.val().matches(/^[XO-]{9}$/)"
+            },
+            "currentTurnUid": {
+              ".validate": "newData.isString() && (newData.val() === newData.parent().child('playerXUid').val() || newData.val() === newData.parent().child('playerOUid').val())"
+            },
+            "playerXUid": {
+              ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())"
+            },
+            "playerOUid": {
+              ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())"
+            },
+            "startingUid": {
+              ".validate": "newData.isString() && (newData.val() === newData.parent().child('playerXUid').val() || newData.val() === newData.parent().child('playerOUid').val()) && (!data.exists() || newData.parent().parent().child('round').val() > data.parent().parent().child('round').val() || newData.val() === data.val())"
+            },
+            "winnerUid": {
+              ".validate": "!newData.exists() || (newData.isString() && (newData.val() === newData.parent().child('playerXUid').val() || newData.val() === newData.parent().child('playerOUid').val()))"
+            },
+            "winnerSymbol": {
+              ".validate": "!newData.exists() || newData.val() === 'X' || newData.val() === 'O' || newData.val() === 'draw'"
+            },
+            "winningLine": {
+              "$idx": {
+                ".validate": "$idx.matches(/^[0-2]$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 8 && newData.val() % 1 === 0"
+              }
+            },
+            "moveCount": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9 && newData.val() % 1 === 0 && (!data.exists() || (newData.parent().parent().child('round').val() > data.parent().parent().child('round').val() && newData.val() === 0) || newData.val() === data.val() + 1)"
+            },
+            "stats": {
+              "$uid": {
+                ".validate": "($uid === newData.parent().parent().child('playerXUid').val() || $uid === newData.parent().parent().child('playerOUid').val()) && newData.hasChildren(['wins', 'losses', 'draws'])",
+                "wins": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000 && newData.val() % 1 === 0 && (!data.exists() ? newData.val() === 0 : (newData.val() === data.val() || (data.parent().parent().parent().parent().child('phase').val() === 'playing' && newData.parent().parent().parent().parent().child('phase').val() === 'finished' && newData.parent().parent().parent().child('winnerUid').val() === $uid && newData.val() === data.val() + 1)))"
+                },
+                "losses": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000 && newData.val() % 1 === 0 && (!data.exists() ? newData.val() === 0 : (newData.val() === data.val() || (data.parent().parent().parent().parent().child('phase').val() === 'playing' && newData.parent().parent().parent().parent().child('phase').val() === 'finished' && newData.parent().parent().parent().child('winnerUid').exists() && newData.parent().parent().parent().child('winnerUid').val() !== $uid && newData.val() === data.val() + 1)))"
+                },
+                "draws": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000 && newData.val() % 1 === 0 && (!data.exists() ? newData.val() === 0 : (newData.val() === data.val() || (data.parent().parent().parent().parent().child('phase').val() === 'playing' && newData.parent().parent().parent().parent().child('phase').val() === 'finished' && newData.parent().parent().parent().child('winnerSymbol').val() === 'draw' && newData.val() === data.val() + 1)))"
+                },
+                "$other": { ".validate": false }
+              }
+            },
+            "$other": { ".validate": false }
+          },
+          "rps": {
+            ".validate": "newData.hasChildren(['p1Uid', 'p2Uid', 'deadlineAt', 'stats']) && newData.child('p1Uid').val() !== newData.child('p2Uid').val() && (!data.exists() ? (newData.parent().parent().child('players').hasChild(newData.child('p1Uid').val()) && newData.parent().parent().child('players').hasChild(newData.child('p2Uid').val()) && newData.parent().child('phase').val() === 'choosing' && !newData.child('outcome').exists()) : (data.parent().child('phase').val() === 'finished' ? (newData.parent().child('round').val() === data.parent().child('round').val() + 1 && newData.parent().child('phase').val() === 'choosing' && !newData.child('commits').exists() && !newData.child('reveals').exists() && !newData.child('outcome').exists()) : (newData.parent().child('round').val() === data.parent().child('round').val() && newData.child('deadlineAt').val() === data.child('deadlineAt').val() && (!data.child('commits').child(data.child('p1Uid').val()).exists() || newData.child('commits').child(data.child('p1Uid').val()).child('hash').val() === data.child('commits').child(data.child('p1Uid').val()).child('hash').val()) && (!data.child('commits').child(data.child('p2Uid').val()).exists() || newData.child('commits').child(data.child('p2Uid').val()).child('hash').val() === data.child('commits').child(data.child('p2Uid').val()).child('hash').val()) && (!data.child('reveals').child(data.child('p1Uid').val()).exists() || (newData.child('reveals').child(data.child('p1Uid').val()).child('choice').val() === data.child('reveals').child(data.child('p1Uid').val()).child('choice').val() && newData.child('reveals').child(data.child('p1Uid').val()).child('salt').val() === data.child('reveals').child(data.child('p1Uid').val()).child('salt').val())) && (!data.child('reveals').child(data.child('p2Uid').val()).exists() || (newData.child('reveals').child(data.child('p2Uid').val()).child('choice').val() === data.child('reveals').child(data.child('p2Uid').val()).child('choice').val() && newData.child('reveals').child(data.child('p2Uid').val()).child('salt').val() === data.child('reveals').child(data.child('p2Uid').val()).child('salt').val())) && (newData.parent().child('phase').val() !== 'finished' || (newData.child('outcome').exists() && ((data.child('reveals').child(data.child('p1Uid').val()).exists() && data.child('reveals').child(data.child('p2Uid').val()).exists()) || now >= data.child('deadlineAt').val() - 2000))))))",
+            "p1Uid": { ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())" },
+            "p2Uid": { ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())" },
+            "deadlineAt": { ".validate": "newData.isNumber() && newData.val() > 0" },
+            "commits": {
+              "$uid": {
+                ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('rooms').child($roomCode).child('players').hasChild(auth.uid) && root.child('rooms').child($roomCode).child('gameType').val() === 'rock-paper-scissors' && root.child('rooms').child($roomCode).child('gameState').child('phase').val() === 'choosing' && (root.child('rooms').child($roomCode).child('gameState').child('rps').child('p1Uid').val() === auth.uid || root.child('rooms').child($roomCode).child('gameState').child('rps').child('p2Uid').val() === auth.uid)",
+                ".validate": "($uid === newData.parent().parent().child('p1Uid').val() || $uid === newData.parent().parent().child('p2Uid').val()) && (!data.exists() || newData.parent().parent().parent().child('round').val() > data.parent().parent().parent().child('round').val() || (newData.child('hash').val() === data.child('hash').val() && newData.child('committedAt').val() === data.child('committedAt').val())) && newData.hasChildren(['hash', 'committedAt'])",
+                "hash": { ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{64}$/)" },
+                "committedAt": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
+                "$other": { ".validate": false }
+              }
+            },
+            "reveals": {
+              "$uid": {
+                ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('rooms').child($roomCode).child('players').hasChild(auth.uid) && root.child('rooms').child($roomCode).child('gameType').val() === 'rock-paper-scissors' && (root.child('rooms').child($roomCode).child('gameState').child('phase').val() === 'choosing' || root.child('rooms').child($roomCode).child('gameState').child('phase').val() === 'revealing') && root.child('rooms').child($roomCode).child('gameState').child('rps').child('commits').hasChild($uid)",
+                ".validate": "($uid === newData.parent().parent().child('p1Uid').val() || $uid === newData.parent().parent().child('p2Uid').val()) && newData.parent().parent().child('commits').hasChild($uid) && (!data.exists() || newData.parent().parent().parent().child('round').val() > data.parent().parent().parent().child('round').val() || (newData.child('choice').val() === data.child('choice').val() && newData.child('salt').val() === data.child('salt').val())) && newData.hasChildren(['choice', 'salt'])",
+                "choice": { ".validate": "newData.val() === 'rock' || newData.val() === 'paper' || newData.val() === 'scissors'" },
+                "salt": { ".validate": "newData.isString() && newData.val().length >= 16 && newData.val().length <= 64" },
+                "$other": { ".validate": false }
+              }
+            },
+            "outcome": {
+              ".validate": "!newData.exists() || (newData.parent().parent().child('phase').val() === 'finished' && newData.hasChildren(['resultType', 'p1Choice', 'p2Choice', 'reason']) && (newData.child('resultType').val() === 'win' || newData.child('resultType').val() === 'draw' || newData.child('resultType').val() === 'timeout_win' || newData.child('resultType').val() === 'double_timeout') && (newData.child('p1Choice').val() === 'rock' || newData.child('p1Choice').val() === 'paper' || newData.child('p1Choice').val() === 'scissors' || newData.child('p1Choice').val() === 'timeout') && (newData.child('p2Choice').val() === 'rock' || newData.child('p2Choice').val() === 'paper' || newData.child('p2Choice').val() === 'scissors' || newData.child('p2Choice').val() === 'timeout') && newData.child('reason').isString() && (newData.child('resultType').val() === 'draw' || newData.child('resultType').val() === 'double_timeout' ? !newData.child('winnerUid').exists() : (newData.child('winnerUid').val() === newData.parent().child('p1Uid').val() || newData.child('winnerUid').val() === newData.parent().child('p2Uid').val())))",
+              "winnerUid": {
+                ".validate": "!newData.exists() || newData.isString()"
+              },
+              "resultType": { ".validate": "newData.isString()" },
+              "p1Choice": { ".validate": "newData.isString()" },
+              "p2Choice": { ".validate": "newData.isString()" },
+              "reason": { ".validate": "newData.isString() && newData.val().length <= 200" },
+              "$other": { ".validate": false }
+            },
+            "stats": {
+              "$uid": {
+                ".validate": "($uid === newData.parent().parent().child('p1Uid').val() || $uid === newData.parent().parent().child('p2Uid').val()) && newData.hasChildren(['wins', 'losses', 'draws'])",
+                "wins": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000 && newData.val() % 1 === 0 && (!data.exists() ? newData.val() === 0 : (newData.val() === data.val() || (data.parent().parent().parent().parent().child('phase').val() !== 'finished' && newData.parent().parent().parent().parent().child('phase').val() === 'finished' && newData.parent().parent().parent().child('outcome').child('winnerUid').val() === $uid && newData.val() === data.val() + 1)))"
+                },
+                "losses": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000 && newData.val() % 1 === 0 && (!data.exists() ? newData.val() === 0 : (newData.val() === data.val() || (data.parent().parent().parent().parent().child('phase').val() !== 'finished' && newData.parent().parent().parent().parent().child('phase').val() === 'finished' && newData.parent().parent().parent().child('outcome').child('winnerUid').exists() && newData.parent().parent().parent().child('outcome').child('winnerUid').val() !== $uid && newData.val() === data.val() + 1)))"
+                },
+                "draws": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000 && newData.val() % 1 === 0 && (!data.exists() ? newData.val() === 0 : (newData.val() === data.val() || (data.parent().parent().parent().parent().child('phase').val() !== 'finished' && newData.parent().parent().parent().parent().child('phase').val() === 'finished' && newData.parent().parent().parent().child('outcome').child('resultType').val() === 'draw' && newData.val() === data.val() + 1)))"
+                },
+                "$other": { ".validate": false }
+              }
+            },
+            "$other": { ".validate": false }
+          },
+          "quiz": {
+            ".validate": "newData.hasChildren(['questionIds', 'currentIndex', 'questionDeadlineAt', 'revealDeadlineAt', 'scores']) && (!data.exists() ? (newData.parent().child('phase').val() === 'question' && newData.child('currentIndex').val() === 0) : (data.parent().child('phase').val() === 'leaderboard' ? (newData.parent().child('phase').val() === 'question' && newData.parent().child('round').val() === data.parent().child('round').val() + 1 && newData.child('currentIndex').val() === 0 && !newData.child('answers').exists()) : ((!data.child('answers').exists() || newData.child('answers').exists()) && ((data.parent().child('phase').val() === 'question' && newData.parent().child('phase').val() === 'reveal' && newData.child('currentIndex').val() === data.child('currentIndex').val() && newData.child('questionDeadlineAt').val() === data.child('questionDeadlineAt').val() && newData.child('revealDeadlineAt').val() > 0) || (data.parent().child('phase').val() === 'reveal' && newData.parent().child('phase').val() === 'question' && newData.child('currentIndex').val() === data.child('currentIndex').val() + 1 && newData.child('revealDeadlineAt').val() === 0) || (data.parent().child('phase').val() === 'reveal' && newData.parent().child('phase').val() === 'leaderboard' && data.child('currentIndex').val() === 9)))))",
+            "questionIds": {
+              "$idx": {
+                ".validate": "$idx.matches(/^[0-9]$/) && newData.isString() && newData.val().length > 0 && newData.val().length <= 32 && (!data.exists() || data.parent().parent().parent().child('phase').val() === 'leaderboard' || newData.val() === data.val())"
+              }
+            },
+            "currentIndex": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9 && newData.val() % 1 === 0 && (!data.exists() || (data.parent().parent().child('phase').val() === 'leaderboard' && newData.val() === 0) || newData.val() === data.val() || (data.parent().parent().child('phase').val() === 'reveal' && newData.parent().parent().child('phase').val() === 'question' && newData.val() === data.val() + 1))"
+            },
+            "questionDeadlineAt": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "revealDeadlineAt": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+            "answers": {
+              "$qIdx": {
+                "$uid": {
+                  ".write": "auth != null && auth.uid === $uid && $qIdx.matches(/^[0-9]$/) && !data.exists() && root.child('rooms').child($roomCode).child('players').hasChild(auth.uid) && root.child('rooms').child($roomCode).child('gameType').val() === 'quiz-battle' && root.child('rooms').child($roomCode).child('gameState').child('phase').val() === 'question' && (root.child('rooms').child($roomCode).child('gameState').child('quiz').child('currentIndex').val() + '') === $qIdx",
+                  ".validate": "$qIdx.matches(/^[0-9]$/) && newData.hasChildren(['selectedIndex', 'answeredAt']) && (!data.exists() || data.parent().parent().parent().parent().child('phase').val() === 'leaderboard' || (newData.child('selectedIndex').val() === data.child('selectedIndex').val() && newData.child('answeredAt').val() === data.child('answeredAt').val()))",
+                  "selectedIndex": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3 && newData.val() % 1 === 0" },
+                  "answeredAt": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+                  "$other": { ".validate": false }
+                }
+              }
+            },
+            "scores": {
+              "$uid": {
+                ".validate": "(newData.parent().parent().parent().parent().child('players').hasChild($uid) || data.exists()) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 100 && newData.val() % 10 === 0 && (!data.exists() || data.parent().parent().parent().child('phase').val() === 'leaderboard' ? newData.val() === 0 : (data.parent().parent().parent().child('phase').val() === 'question' && newData.parent().parent().parent().child('phase').val() === 'reveal' ? (newData.val() >= data.val() && newData.val() <= data.val() + 10) : newData.val() === data.val()))"
+              }
+            },
+            "$other": { ".validate": false }
+          },
+          "c4": {
+            ".validate": "newData.hasChildren(['board', 'currentTurnUid', 'redUid', 'yellowUid', 'startingUid', 'moveCount', 'stats']) && newData.child('redUid').val() !== newData.child('yellowUid').val() && (!data.exists() ? (newData.parent().parent().child('players').hasChild(newData.child('redUid').val()) && newData.parent().parent().child('players').hasChild(newData.child('yellowUid').val()) && newData.child('board').val() === '..........................................' && newData.child('moveCount').val() === 0 && newData.parent().child('phase').val() === 'playing' && !newData.child('lastMove').exists() && !newData.child('winnerUid').exists() && !newData.child('winnerColor').exists() && !newData.child('winningCells').exists()) : (data.parent().child('phase').val() === 'finished' ? (newData.parent().child('round').val() === data.parent().child('round').val() + 1 && newData.parent().child('phase').val() === 'playing' && newData.child('board').val() === '..........................................' && newData.child('moveCount').val() === 0 && !newData.child('lastMove').exists() && !newData.child('winnerUid').exists() && !newData.child('winnerColor').exists() && !newData.child('winningCells').exists()) : (newData.parent().child('round').val() === data.parent().child('round').val() && ((newData.parent().child('phase').val() === 'finished' && newData.child('winnerColor').exists() && ((newData.child('winnerColor').val() === 'R' && newData.child('winnerUid').val() === newData.child('redUid').val() && data.child('currentTurnUid').val() === newData.child('redUid').val()) || (newData.child('winnerColor').val() === 'Y' && newData.child('winnerUid').val() === newData.child('yellowUid').val() && data.child('currentTurnUid').val() === newData.child('yellowUid').val()) || (newData.child('winnerColor').val() === 'draw' && !newData.child('winnerUid').exists() && !newData.child('winningCells').exists() && newData.child('moveCount').val() === 42))) || (newData.parent().child('phase').val() === 'playing' && newData.child('currentTurnUid').val() !== data.child('currentTurnUid').val() && !newData.child('winnerUid').exists() && !newData.child('winnerColor').exists() && !newData.child('winningCells').exists())))))",
+            "board": {
+              ".validate": "newData.isString() && newData.val().matches(/^[RY.]{42}$/)"
+            },
+            "currentTurnUid": {
+              ".validate": "newData.isString() && (newData.val() === newData.parent().child('redUid').val() || newData.val() === newData.parent().child('yellowUid').val())"
+            },
+            "redUid": {
+              ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())"
+            },
+            "yellowUid": {
+              ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())"
+            },
+            "startingUid": {
+              ".validate": "newData.isString() && (newData.val() === newData.parent().child('redUid').val() || newData.val() === newData.parent().child('yellowUid').val()) && (!data.exists() || newData.parent().parent().child('round').val() > data.parent().parent().child('round').val() || newData.val() === data.val())"
+            },
+            "lastMove": {
+              ".validate": "!newData.exists() || newData.hasChildren(['row', 'col', 'color'])",
+              "row": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5 && newData.val() % 1 === 0" },
+              "col": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 6 && newData.val() % 1 === 0" },
+              "color": { ".validate": "newData.val() === 'R' || newData.val() === 'Y'" },
+              "$other": { ".validate": false }
+            },
+            "winnerUid": {
+              ".validate": "!newData.exists() || (newData.isString() && (newData.val() === newData.parent().child('redUid').val() || newData.val() === newData.parent().child('yellowUid').val()))"
+            },
+            "winnerColor": {
+              ".validate": "!newData.exists() || newData.val() === 'R' || newData.val() === 'Y' || newData.val() === 'draw'"
+            },
+            "winningCells": {
+              "$idx": {
+                ".validate": "$idx.matches(/^[0-3]$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 41 && newData.val() % 1 === 0"
+              }
+            },
+            "moveCount": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 42 && newData.val() % 1 === 0 && (!data.exists() || (newData.parent().parent().child('round').val() > data.parent().parent().child('round').val() && newData.val() === 0) || newData.val() === data.val() + 1)"
+            },
+            "stats": {
+              "$uid": {
+                ".validate": "($uid === newData.parent().parent().child('redUid').val() || $uid === newData.parent().parent().child('yellowUid').val()) && newData.hasChildren(['wins', 'losses', 'draws'])",
+                "wins": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000 && newData.val() % 1 === 0 && (!data.exists() ? newData.val() === 0 : (newData.val() === data.val() || (data.parent().parent().parent().parent().child('phase').val() === 'playing' && newData.parent().parent().parent().parent().child('phase').val() === 'finished' && newData.parent().parent().parent().child('winnerUid').val() === $uid && newData.val() === data.val() + 1)))"
+                },
+                "losses": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000 && newData.val() % 1 === 0 && (!data.exists() ? newData.val() === 0 : (newData.val() === data.val() || (data.parent().parent().parent().parent().child('phase').val() === 'playing' && newData.parent().parent().parent().parent().child('phase').val() === 'finished' && newData.parent().parent().parent().child('winnerUid').exists() && newData.parent().parent().parent().child('winnerUid').val() !== $uid && newData.val() === data.val() + 1)))"
+                },
+                "draws": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000 && newData.val() % 1 === 0 && (!data.exists() ? newData.val() === 0 : (newData.val() === data.val() || (data.parent().parent().parent().parent().child('phase').val() === 'playing' && newData.parent().parent().parent().parent().child('phase').val() === 'finished' && newData.parent().parent().parent().child('winnerColor').val() === 'draw' && newData.val() === data.val() + 1)))"
+                },
+                "$other": { ".validate": false }
+              }
+            },
+            "$other": { ".validate": false }
           },
           "$other": {
             ".validate": false

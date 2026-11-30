@@ -12,13 +12,57 @@ import { JoinRoomPage } from './components/JoinRoomPage';
 import { MatchArenaPage } from './components/MatchArenaPage';
 import { WaitingRoomPage } from './components/WaitingRoomPage';
 import { auth, rtdb, subscribeRtdbConnection } from './lib/firebase';
-import { getSavedRoomCode, saveActiveRoomCode, subscribeToRoom } from './lib/roomService';
+import {
+  getRoomCodeFromLocation,
+  getSavedRoomCode,
+  saveActiveRoomCode,
+  subscribeToRoom,
+} from './lib/roomService';
 import { AppView, GameId, RoomData } from './types/game';
 
+function resolveInitialRoute(): { view: AppView; joinCode: string } {
+  if (typeof window === 'undefined') {
+    return { view: 'home', joinCode: '' };
+  }
+  const path = window.location.pathname.toLowerCase();
+  const urlRoomCode = getRoomCodeFromLocation();
+
+  if (path === '/create' || path === '/create/') {
+    return { view: 'create', joinCode: '' };
+  }
+  if (path === '/join' || path === '/join/' || path.startsWith('/join/')) {
+    return { view: 'join', joinCode: urlRoomCode || '' };
+  }
+  if (urlRoomCode) {
+    return { view: 'join', joinCode: urlRoomCode };
+  }
+  return { view: 'home', joinCode: '' };
+}
+
+function syncUrlForView(view: AppView, roomCode: string | null) {
+  try {
+    if (view === 'home' && window.location.pathname !== '/') {
+      window.history.pushState({}, '', '/');
+    } else if (view === 'create' && window.location.pathname !== '/create') {
+      window.history.pushState({}, '', '/create');
+    } else if (view === 'join' && !window.location.pathname.startsWith('/join')) {
+      window.history.pushState({}, '', '/join');
+    } else if ((view === 'waiting' || view === 'playing') && roomCode) {
+      const target = `/room/${roomCode}`;
+      if (window.location.pathname !== target) {
+        window.history.pushState({}, '', target);
+      }
+    }
+  } catch {
+    // Ignore history API restrictions
+  }
+}
+
 function GameHubApp() {
-  const [view, setView] = useState<AppView>('home');
+  const initialRoute = resolveInitialRoute();
+  const [view, setView] = useState<AppView>(initialRoute.view);
   const [preselectedGame, setPreselectedGame] = useState<GameId>('tic-tac-toe');
-  const [prefilledRoomCode, setPrefilledRoomCode] = useState<string>('');
+  const [prefilledRoomCode, setPrefilledRoomCode] = useState<string>(initialRoute.joinCode);
   const [currentUid, setCurrentUid] = useState<string | null>(null);
   const [authInitialized, setAuthInitialized] = useState(false);
   const [rtdbConnected, setRtdbConnected] = useState(false);
@@ -28,7 +72,7 @@ function GameHubApp() {
   const [restoringRoom, setRestoringRoom] = useState<boolean>(() => Boolean(getSavedRoomCode()));
   const [setupModalOpen, setSetupModalOpen] = useState(false);
 
-  // Track Firebase Auth state
+  // Track Firebase Auth state & RTDB connectivity
   useEffect(() => {
     const unsubAuth = onAuthStateChanged(auth, (user) => {
       setCurrentUid(user?.uid ?? null);
@@ -43,6 +87,21 @@ function GameHubApp() {
     };
   }, []);
 
+  // Support browser back/forward buttons on SPA paths
+  useEffect(() => {
+    const handlePopState = () => {
+      const route = resolveInitialRoute();
+      if (route.joinCode && activeRoomCode === route.joinCode && roomData) {
+        setView(roomData.status === 'playing' ? 'playing' : 'waiting');
+        return;
+      }
+      setPrefilledRoomCode(route.joinCode);
+      setView(route.view);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [activeRoomCode, roomData]);
+
   // Attempt to restore saved/URL room session once auth initializes
   useEffect(() => {
     if (!authInitialized) return;
@@ -53,7 +112,7 @@ function GameHubApp() {
     }
 
     if (!currentUid) {
-      // Invited via URL link (?room=XXXXXX) as a fresh guest
+      // Invited via URL link (/room/XXXXXX or ?room=XXXXXX) as a fresh guest
       setPrefilledRoomCode(savedCode);
       setActiveRoomCode(null);
       setView('join');
@@ -62,34 +121,49 @@ function GameHubApp() {
     }
 
     let cancelled = false;
-    void get(ref(rtdb, `rooms/${savedCode}`))
-      .then((snap) => {
+    void (async () => {
+      try {
+        const myPlayerSnap = await get(ref(rtdb, `rooms/${savedCode}/players/${currentUid}`));
         if (cancelled) return;
-        if (!snap.exists()) {
+
+        if (myPlayerSnap.exists()) {
+          const roomSnap = await get(ref(rtdb, `rooms/${savedCode}`));
+          if (cancelled) return;
+          if (!roomSnap.exists()) {
+            saveActiveRoomCode(null);
+            setActiveRoomCode(null);
+            setRestoringRoom(false);
+            return;
+          }
+          const data = roomSnap.val() as RoomData;
+          setActiveRoomCode(savedCode);
+          setRoomData(data);
+          setView(data.status === 'playing' ? 'playing' : 'waiting');
+          setRestoringRoom(false);
+          return;
+        }
+
+        const statusSnap = await get(ref(rtdb, `rooms/${savedCode}/status`));
+        if (cancelled) return;
+        if (!statusSnap.exists()) {
           saveActiveRoomCode(null);
           setActiveRoomCode(null);
           setRestoringRoom(false);
           return;
         }
-        const data = snap.val() as RoomData;
-        if (data.players && data.players[currentUid]) {
-          setActiveRoomCode(savedCode);
-          setRoomData(data);
-          setView(data.status === 'playing' ? 'playing' : 'waiting');
-        } else {
-          // Link shared with another user who isn't in the room yet
-          setPrefilledRoomCode(savedCode);
-          setActiveRoomCode(null);
-          setView('join');
-        }
+
+        // Link shared with another user who isn't in the room yet
+        setPrefilledRoomCode(savedCode);
+        setActiveRoomCode(null);
+        setView('join');
         setRestoringRoom(false);
-      })
-      .catch(() => {
+      } catch {
         if (!cancelled) {
           setActiveRoomCode(null);
           setRestoringRoom(false);
         }
-      });
+      }
+    })();
 
     return () => {
       cancelled = true;
@@ -104,14 +178,7 @@ function GameHubApp() {
       roomCode: activeRoomCode,
       uid: currentUid,
       onUpdate: (data) => {
-        if (!data) {
-          saveActiveRoomCode(null);
-          setActiveRoomCode(null);
-          setRoomData(null);
-          setView('home');
-          return;
-        }
-        if (!data.players || !data.players[currentUid]) {
+        if (!data || !data.players || !data.players[currentUid]) {
           saveActiveRoomCode(null);
           setActiveRoomCode(null);
           setRoomData(null);
@@ -137,10 +204,13 @@ function GameHubApp() {
   }, [activeRoomCode, currentUid]);
 
   const handleNavigate = (nextView: AppView, sectionId?: string) => {
-    if (nextView === 'create') {
+    const resolvedView =
+      nextView === 'waiting' && roomData?.status === 'playing' ? 'playing' : nextView;
+    if (resolvedView === 'create') {
       setPreselectedGame('tic-tac-toe');
     }
-    setView(nextView);
+    setView(resolvedView);
+    syncUrlForView(resolvedView, activeRoomCode);
 
     if (sectionId) {
       setTimeout(() => {
@@ -157,14 +227,17 @@ function GameHubApp() {
   const handleCreateFromGame = (gameId?: GameId) => {
     if (gameId) setPreselectedGame(gameId);
     setView('create');
+    syncUrlForView('create', activeRoomCode);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleRoomEntered = (room: RoomData) => {
+    const nextView = room.status === 'playing' ? 'playing' : 'waiting';
     setRoomData(room);
     setActiveRoomCode(room.code);
     setCurrentUid(auth.currentUser?.uid ?? currentUid);
-    setView(room.status === 'playing' ? 'playing' : 'waiting');
+    setView(nextView);
+    syncUrlForView(nextView, room.code);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -174,6 +247,7 @@ function GameHubApp() {
     setRoomData(null);
     setPrefilledRoomCode('');
     setView('home');
+    syncUrlForView('home', null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 

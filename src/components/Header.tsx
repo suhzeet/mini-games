@@ -18,17 +18,17 @@ export function Header({ currentView, activeRoomCode, onNavigate }: HeaderProps)
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#080D1A]/90 backdrop-blur-md">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 md:gap-8">
         {/* Zone 1: Single-line Brand Wordmark */}
         <button
           type="button"
           onClick={() => handleLink('home')}
-          className="flex items-center gap-2.5 text-left text-white hover:text-cyan-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-lg py-1"
+          className="flex items-center gap-2 sm:gap-2.5 text-left text-white hover:text-cyan-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-lg py-1"
         >
-          <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 flex items-center justify-center text-white shadow-sm shrink-0">
-            <Gamepad2 className="w-4.5 h-4.5" />
+          <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 flex items-center justify-center text-white shadow-sm shrink-0">
+            <Gamepad2 className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
           </span>
-          <span className="font-display text-lg font-bold tracking-tight whitespace-nowrap shrink-0">
+          <span className="font-display text-base sm:text-lg font-bold tracking-tight whitespace-nowrap shrink-0">
             Friends Game Hub
           </span>
         </button>
@@ -77,12 +77,12 @@ export function Header({ currentView, activeRoomCode, onNavigate }: HeaderProps)
         </nav>
 
         {/* Zone 3: Single Primary Action + Mobile Menu Button */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {activeRoomCode && currentView !== 'waiting' && currentView !== 'playing' ? (
             <button
               type="button"
               onClick={() => handleLink('waiting')}
-              className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+              className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
             >
               Room {activeRoomCode}
             </button>
@@ -90,7 +90,7 @@ export function Header({ currentView, activeRoomCode, onNavigate }: HeaderProps)
             <button
               type="button"
               onClick={() => handleLink('create')}
-              className="px-4 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
             >
               Create Room
             </button>

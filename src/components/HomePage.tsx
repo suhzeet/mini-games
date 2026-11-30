@@ -132,11 +132,11 @@ export function HomePage({ onCreateRoom, onJoinRoom }: HomePageProps) {
                 Available Games
               </h2>
               <p className="text-sm sm:text-base text-slate-400 mt-1.5">
-                Choose a game when creating your room. New playable titles launch onto this shared room engine.
+                Choose any game below when creating your room and play together in real time.
               </p>
             </div>
             <p className="text-xs sm:text-sm text-slate-400 tabular-nums shrink-0">
-              4 Upcoming Mini-Games
+              4 Playable Mini-Games
             </p>
           </div>
 
@@ -156,8 +156,8 @@ export function HomePage({ onCreateRoom, onJoinRoom }: HomePageProps) {
                     <h3 className="font-display text-xl font-bold text-white">
                       {game.title}
                     </h3>
-                    <span className="text-xs font-semibold text-amber-300 whitespace-nowrap shrink-0">
-                      Coming Soon
+                    <span className="text-xs font-semibold text-emerald-300 whitespace-nowrap shrink-0">
+                      Playable Now
                     </span>
                   </div>
 
@@ -174,14 +174,14 @@ export function HomePage({ onCreateRoom, onJoinRoom }: HomePageProps) {
 
                   <div className="pt-4 border-t border-slate-800/80 flex items-center justify-between gap-4">
                     <span className="text-xs text-slate-400">
-                      Lobby staging available
+                      Real-time multiplayer
                     </span>
                     <button
                       type="button"
                       onClick={() => onCreateRoom(game.id)}
                       className="inline-flex items-center gap-1.5 text-sm font-semibold text-cyan-300 hover:text-cyan-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      Host Lobby
+                      Play in Room
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   </div>

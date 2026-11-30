@@ -48,7 +48,9 @@ export function WaitingRoomPage({
   const joinedCount = players.length;
   const onlineCount = players.filter((p) => p.connected).length;
   const selectedGame = getGameById(room.gameType);
-  const canStart = isHost && joinedCount >= 2;
+  const playerCountCompatible =
+    joinedCount >= selectedGame.minPlayers && joinedCount <= selectedGame.maxPlayers;
+  const canStart = isHost && playerCountCompatible;
   const openSlots = Math.max(0, room.maxPlayers - joinedCount);
 
   const handleCopyCode = async () => {
@@ -63,9 +65,8 @@ export function WaitingRoomPage({
 
   const handleCopyInviteLink = async () => {
     try {
-      const url = new URL(window.location.href);
-      url.searchParams.set('room', room.code);
-      await navigator.clipboard.writeText(url.toString());
+      const inviteUrl = `${window.location.origin}/room/${room.code}`;
+      await navigator.clipboard.writeText(inviteUrl);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     } catch {
@@ -311,20 +312,23 @@ export function WaitingRoomPage({
             })}
 
             {/* Empty Seat Slots */}
-            {Array.from({ length: openSlots }).map((_, idx) => (
-              <div
-                key={`open-seat-${idx}`}
-                className="p-4 rounded-xl border border-dashed border-slate-800 bg-[#0B1020]/50 flex items-center justify-between gap-4 text-slate-500"
-              >
-                <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-xl border border-slate-800 bg-[#0E1526] flex items-center justify-center font-mono text-xs tabular-nums">
-                    0{joinedCount + idx + 1}
+            {Array.from({ length: room.maxPlayers }, (_, seatIdx) => seatIdx)
+              .filter((seatIdx) => !players.some((p) => p.seatIndex === seatIdx))
+              .slice(0, openSlots)
+              .map((seatIdx) => (
+                <div
+                  key={`open-seat-${seatIdx}`}
+                  className="p-4 rounded-xl border border-dashed border-slate-800 bg-[#0B1020]/50 flex items-center justify-between gap-4 text-slate-500"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-10 h-10 rounded-xl border border-slate-800 bg-[#0E1526] flex items-center justify-center font-mono text-xs tabular-nums">
+                      0{seatIdx + 1}
+                    </div>
+                    <span className="text-sm">Waiting for friend to join...</span>
                   </div>
-                  <span className="text-sm">Waiting for friend to join...</span>
+                  <span className="text-xs font-mono">OPEN</span>
                 </div>
-                <span className="text-xs font-mono">OPEN</span>
-              </div>
-            ))}
+              ))}
           </div>
         </section>
 
@@ -351,7 +355,7 @@ export function WaitingRoomPage({
                   <h3 className="font-display text-lg font-bold text-white">
                     {selectedGame.title}
                   </h3>
-                  <span className="text-xs font-semibold text-amber-300">Coming Soon</span>
+                  <span className="text-xs font-semibold text-emerald-300">Playable Now</span>
                 </div>
                 <p className="text-xs text-slate-400 mt-1 tabular-nums">
                   {selectedGame.playerLabel} · {selectedGame.category}
@@ -444,7 +448,13 @@ export function WaitingRoomPage({
 
                 {joinedCount < 2 && (
                   <p className="text-xs text-center text-slate-400">
-                    Waiting for at least 2 players to join before starting.
+                    Waiting for a second player to join before starting.
+                  </p>
+                )}
+                {joinedCount > selectedGame.maxPlayers && (
+                  <p className="text-xs text-center text-amber-300">
+                    {selectedGame.title} supports {selectedGame.maxPlayers} players (currently{' '}
+                    {joinedCount} in room). Switch to Quiz Battle for 2–4 players.
                   </p>
                 )}
               </div>

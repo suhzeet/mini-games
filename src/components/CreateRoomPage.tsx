@@ -19,11 +19,22 @@ export function CreateRoomPage({
   onOpenSetupGuide,
 }: CreateRoomPageProps) {
   const [displayName, setDisplayName] = useState(() => getSavedPlayerName());
-  const [maxPlayers, setMaxPlayers] = useState<number>(4);
   const [gameType, setGameType] = useState<GameId>(initialGameId);
+  const [maxPlayers, setMaxPlayers] = useState<number>(() =>
+    initialGameId === 'quiz-battle' ? 4 : 2
+  );
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [setupIssue, setSetupIssue] = useState<FirebaseSetupIssue | null>(null);
+
+  const handleSelectGame = (nextGame: GameId) => {
+    setGameType(nextGame);
+    if (nextGame !== 'quiz-battle' && maxPlayers > 2) {
+      setMaxPlayers(2);
+    } else if (nextGame === 'quiz-battle' && maxPlayers === 2) {
+      setMaxPlayers(4);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,13 +135,14 @@ export function CreateRoomPage({
             <div className="grid grid-cols-3 gap-2 p-1.5 rounded-xl bg-[#0B1020] border border-slate-800">
               {[2, 3, 4].map((count) => {
                 const active = maxPlayers === count;
+                const lockedForTwoPlayer = gameType !== 'quiz-battle' && count > 2;
                 return (
                   <button
                     key={count}
                     type="button"
-                    disabled={submitting}
+                    disabled={submitting || lockedForTwoPlayer}
                     onClick={() => setMaxPlayers(count)}
-                    className={`py-2.5 px-3 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer tabular-nums ${
+                    className={`py-2.5 px-3 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer tabular-nums disabled:opacity-40 disabled:cursor-not-allowed ${
                       active
                         ? 'bg-indigo-500 text-white shadow-sm'
                         : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
@@ -141,6 +153,11 @@ export function CreateRoomPage({
                 );
               })}
             </div>
+            {gameType !== 'quiz-battle' && (
+              <p className="text-xs text-slate-500 mt-1.5">
+                Selected game is 2 players. Choose Quiz Battle below for 3–4 player rooms.
+              </p>
+            )}
           </div>
 
           {/* Game Selection */}
@@ -162,7 +179,7 @@ export function CreateRoomPage({
                     key={game.id}
                     type="button"
                     disabled={submitting}
-                    onClick={() => setGameType(game.id)}
+                    onClick={() => handleSelectGame(game.id)}
                     className={`text-left p-3.5 rounded-xl border transition-all duration-150 cursor-pointer ${
                       selected
                         ? 'bg-indigo-500/15 border-cyan-400 text-white'
@@ -173,8 +190,8 @@ export function CreateRoomPage({
                       <span className="font-display text-sm font-bold text-white">
                         {game.title}
                       </span>
-                      <span className="text-[11px] font-medium text-amber-300 shrink-0">
-                        Coming Soon
+                      <span className="text-[11px] font-medium text-emerald-300 shrink-0">
+                        Playable
                       </span>
                     </div>
                     <p className="text-xs text-slate-400 mt-1 tabular-nums">
