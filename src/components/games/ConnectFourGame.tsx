@@ -187,7 +187,7 @@ export function ConnectFourGame({ room, currentUid, players }: ConnectFourGamePr
       )}
 
       {/* Centered 7x6 Connect Four Board */}
-      <div className="flex justify-center py-1">
+      <div className="flex flex-col items-center py-1">
         <div className="w-full max-w-[460px] space-y-2">
           {/* Column Drop Buttons */}
           <div className="grid grid-cols-7 gap-1.5 sm:gap-2 px-2 sm:px-3">
@@ -273,6 +273,10 @@ export function ConnectFourGame({ room, currentUid, players }: ConnectFourGamePr
             )}
           </div>
         </div>
+
+        <p className="text-xs text-[#737373] mt-3.5 text-center">
+          Tap any open column or arrow to drop your disc. Connect 4 horizontally, vertically, or diagonally to win.
+        </p>
       </div>
     </div>
   );

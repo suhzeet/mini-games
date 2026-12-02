@@ -320,14 +320,21 @@ export function WaitingRoomPage({
 
         {/* Game Selection & Start */}
         <section className="lg:col-span-5 rounded-2xl bg-white border border-[#E5E7EB] p-5 sm:p-6 space-y-5 shadow-xs">
-          <div className="flex items-center gap-3.5 pb-4 border-b border-[#E5E7EB]">
-            <GameArtwork gameId={selectedGame.id} className="w-12 h-12 shrink-0" />
-            <div className="min-w-0">
-              <p className="text-xs text-[#737373]">Selected Game</p>
-              <h2 className="font-display text-lg font-bold text-[#171717] truncate">
-                {selectedGame.title}
-              </h2>
+          <div className="space-y-3 pb-4 border-b border-[#E5E7EB]">
+            <div className="flex items-center gap-3.5">
+              <GameArtwork gameId={selectedGame.id} className="w-12 h-12 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-xs text-[#737373] tabular-nums">
+                  {selectedGame.playerLabel} · {selectedGame.category}
+                </p>
+                <h2 className="font-display text-lg font-bold text-[#171717] truncate">
+                  {selectedGame.title}
+                </h2>
+              </div>
             </div>
+            <p className="text-xs sm:text-sm text-[#737373] leading-relaxed">
+              {selectedGame.description}
+            </p>
           </div>
 
           {isHost ? (
@@ -343,13 +350,16 @@ export function WaitingRoomPage({
                         type="button"
                         disabled={busyAction !== null}
                         onClick={() => handleSelectGame(g.id)}
-                        className={`px-3 py-2.5 rounded-xl text-left text-xs font-semibold border transition-colors cursor-pointer ${
+                        className={`px-3 py-2.5 rounded-xl text-left border transition-colors cursor-pointer ${
                           active
                             ? 'bg-[#EEF2FF] border-[#6366F1] text-[#4F46E5]'
                             : 'bg-white border-[#E5E7EB] text-[#171717] hover:border-[#6366F1]/40'
                         }`}
                       >
-                        <div className="truncate">{g.title}</div>
+                        <div className="text-xs font-semibold truncate">{g.title}</div>
+                        <div className="text-[11px] font-normal text-[#737373] mt-0.5 tabular-nums">
+                          {g.playerLabel}
+                        </div>
                       </button>
                     );
                   })}

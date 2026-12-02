@@ -412,6 +412,9 @@ export function QuizBattleGame({ room, currentUid, players }: QuizBattleGameProp
             );
           })}
         </div>
+        <p className="text-xs text-[#737373] mt-3 text-center">
+          +10 points per correct answer · Advances when everyone answers or the timer expires.
+        </p>
       </div>
     </div>
   );

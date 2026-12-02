@@ -135,9 +135,14 @@ export function CreateRoomPage({
                     }`}
                   >
                     <GameArtwork gameId={game.id} className="w-9 h-9 shrink-0" />
-                    <span className="font-display text-sm font-semibold leading-tight">
-                      {game.title}
-                    </span>
+                    <div className="min-w-0">
+                      <span className="block font-display text-sm font-semibold leading-tight truncate">
+                        {game.title}
+                      </span>
+                      <span className="block text-xs text-[#737373] mt-0.5 tabular-nums">
+                        {game.playerLabel} · {game.category}
+                      </span>
+                    </div>
                   </button>
                 );
               })}

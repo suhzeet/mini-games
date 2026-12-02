@@ -4,7 +4,6 @@ import { Loader2 } from 'lucide-react';
 import { CreateRoomPage } from './components/CreateRoomPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FirebaseSetupModal } from './components/FirebaseSetupModal';
-import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { HomePage } from './components/HomePage';
 import { JoinRoomPage } from './components/JoinRoomPage';
@@ -298,11 +297,6 @@ function PlayWithSuzApp() {
           />
         )}
       </main>
-
-      <Footer
-        onNavigate={handleNavigate}
-        onOpenSetupGuide={() => setSetupModalOpen(true)}
-      />
 
       <FirebaseSetupModal
         isOpen={setupModalOpen}

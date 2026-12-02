@@ -304,15 +304,20 @@ export function RockPaperScissorsGame({
             })}
           </div>
 
-          <p className="text-center text-xs sm:text-sm text-[#737373]">
-            {myCommit
-              ? opponentCommit
-                ? 'Revealing choices...'
-                : `Waiting for ${
-                    (currentUid === rps.p1Uid ? p2?.name : p1?.name) || 'opponent'
-                  } to pick...`
-              : 'Pick Rock, Paper, or Scissors before the timer ends.'}
-          </p>
+          <div className="text-center space-y-1">
+            <p className="text-xs sm:text-sm text-[#737373]">
+              {myCommit
+                ? opponentCommit
+                  ? 'Revealing choices...'
+                  : `Waiting for ${
+                      (currentUid === rps.p1Uid ? p2?.name : p1?.name) || 'opponent'
+                    } to pick...`
+                : 'Pick Rock, Paper, or Scissors before the timer ends.'}
+            </p>
+            <p className="text-xs text-[#737373]/80">
+              Rock crushes Scissors · Paper covers Rock · Scissors cuts Paper
+            </p>
+          </div>
         </div>
       ) : (
         <div className="space-y-4">

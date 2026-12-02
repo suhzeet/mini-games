@@ -188,7 +188,7 @@ export function TicTacToeGame({ room, currentUid, players }: TicTacToeGameProps)
       )}
 
       {/* Centered 3x3 Board */}
-      <div className="flex justify-center py-2">
+      <div className="flex flex-col items-center py-2">
         <div
           role="grid"
           aria-label="Tic Tac Toe 3 by 3 board"
@@ -227,6 +227,10 @@ export function TicTacToeGame({ room, currentUid, players }: TicTacToeGameProps)
             );
           })}
         </div>
+
+        <p className="text-xs text-[#737373] mt-3.5 text-center">
+          Take turns placing X and O. Connect 3 in a row horizontally, vertically, or diagonally to win.
+        </p>
       </div>
     </div>
   );

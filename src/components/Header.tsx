@@ -53,6 +53,13 @@ export function Header({
           </button>
           <button
             type="button"
+            onClick={() => handleLink('home', 'how-to-play')}
+            className="hover:text-[#171717] transition-colors whitespace-nowrap shrink-0 cursor-pointer py-1"
+          >
+            How to Play
+          </button>
+          <button
+            type="button"
             onClick={() => handleLink('create')}
             className={`hover:text-[#171717] transition-colors whitespace-nowrap shrink-0 cursor-pointer py-1 ${
               currentView === 'create' ? 'text-[#171717] font-semibold' : ''
@@ -123,6 +130,13 @@ export function Header({
             className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-[#171717] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
           >
             Games
+          </button>
+          <button
+            type="button"
+            onClick={() => handleLink('home', 'how-to-play')}
+            className="w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-[#171717] hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+          >
+            How to Play
           </button>
           <button
             type="button"
