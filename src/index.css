@@ -24,6 +24,15 @@
   }
 }
 
+.bg-game-grid {
+  background-color: #F8FAFC;
+  background-image:
+    radial-gradient(ellipse 75% 42% at 50% 0%, rgba(99, 102, 241, 0.09), transparent 70%),
+    radial-gradient(rgba(99, 102, 241, 0.14) 1.25px, transparent 1.25px);
+  background-size: 100% 100%, 24px 24px;
+  background-position: 0 0, 12px 12px;
+}
+
 @keyframes discDrop {
   0% {
     transform: translateY(-28px);

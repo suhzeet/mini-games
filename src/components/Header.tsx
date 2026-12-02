@@ -28,12 +28,29 @@ export function Header({
   return (
     <header className="sticky top-0 z-40 border-b border-[#E5E7EB] bg-white/95 backdrop-blur-sm">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-8">
-        {/* Zone 1: Minimal text-based PlayWithSuz wordmark */}
+        {/* Zone 1: Minimal PlayWithSuz logo mark & wordmark */}
         <button
           type="button"
           onClick={() => handleLink('home')}
-          className="text-left whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6366F1] rounded-md py-1"
+          className="flex items-center gap-2.5 text-left whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6366F1] rounded-md py-1"
         >
+          <svg
+            viewBox="0 0 28 28"
+            fill="none"
+            aria-hidden="true"
+            className="w-7 h-7 shrink-0"
+          >
+            <rect width="28" height="28" rx="8" fill="#6366F1" />
+            <path
+              d="M8.5 8.5L12 12M12 8.5L8.5 12"
+              stroke="#FFFFFF"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+            <circle cx="18.25" cy="18.25" r="2.25" stroke="#FFFFFF" strokeWidth="2" />
+            <circle cx="18.25" cy="10.25" r="1.4" fill="#FFFFFF" fillOpacity="0.7" />
+            <circle cx="10.25" cy="18.25" r="1.4" fill="#FFFFFF" fillOpacity="0.7" />
+          </svg>
           <span className="font-display text-lg sm:text-xl font-bold tracking-tight text-[#171717]">
             PlayWith<span className="text-[#6366F1]">Suz</span>
           </span>

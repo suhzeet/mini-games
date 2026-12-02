@@ -244,7 +244,7 @@ function PlayWithSuzApp() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#171717]">
+    <div className="min-h-screen flex flex-col bg-game-grid text-[#171717]">
       <Header
         currentView={view}
         activeRoomCode={activeRoomCode}
